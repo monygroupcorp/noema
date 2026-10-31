@@ -32,4 +32,4 @@ against a Mongo service. Run it locally with a real `.env` when your change touc
 or ledger layers.
 
 ## Thank You!
-Your contributions help StationThis stay open, transparent, and fun. ❤️
+Your contributions help Noema stay open, transparent, and fun. ❤️
