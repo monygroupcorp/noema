@@ -155,10 +155,14 @@ export function renderPrimitive(primitive: Primitive, chatId?: number): RenderRe
         return { text, extra: { reply_markup: inlineKeyboard(rows) } }
       }
 
-      // Legacy single-field prompt (no `values` carried).
+      // Legacy single-field prompt (no `values` carried) — the caller sends exactly the
+      // one field the next reply fills, so this picks it up as-is rather than re-deriving
+      // "next required" from declaration order (ExecuteFlow._buildConfigureStep).
       const firstUnfilled = primitive.fields.find(f => f.required)
       const text = firstUnfilled
-        ? `${primitive.label}\n\nPlease enter ${firstUnfilled.label}:`
+        ? firstUnfilled.type === 'image'
+          ? `${primitive.label}\n\nSend a photo for ${firstUnfilled.label}:`
+          : `${primitive.label}\n\nPlease enter ${firstUnfilled.label}:`
         : primitive.label
       return { text }
     }

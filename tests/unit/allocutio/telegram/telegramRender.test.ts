@@ -64,6 +64,20 @@ test('single-field Form with no values keeps the legacy single prompt (no card)'
   assert.equal(r.extra, undefined, 'no keyboard on the legacy single prompt')
 })
 
+test('single-field Form for an image Porta asks to send a photo, not to "enter"', () => {
+  // The legacy gap-fill render has no `values`, so it cannot tell a filled field from an
+  // unfilled one on its own — ExecuteFlow._buildConfigureStep is relied on to pass exactly
+  // the one real missing field. This only checks the text is type-aware once it does.
+  const single: Primitive = {
+    kind: 'Form',
+    label: 'Configure',
+    fields: [{ key: 'image', label: 'Control image', type: 'image', required: true }],
+  }
+  const r = renderPrimitive(single)
+  assert.match(r.text, /Send a photo for Control image/)
+  assert.ok(!/Please enter/.test(r.text), 'an image field is never asked for with "enter"')
+})
+
 test('decodeCallbackData maps a:edit_<key> → action and a:execute → action', () => {
   assert.deepEqual(decodeCallbackData('a:edit_steps'), { kind: 'action', actionId: 'edit_steps' })
   assert.deepEqual(decodeCallbackData('a:execute'), { kind: 'action', actionId: 'execute' })

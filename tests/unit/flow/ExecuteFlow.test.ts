@@ -1143,6 +1143,29 @@ test('entry video with only an image Porta fills nothing', async () => {
   assert.equal(state.aditus.image, undefined, 'a video must not be poured into an image Porta')
 })
 
+test('gap-fill with prompt given + image missing asks for image, not prompt (prompt declared first)', async () => {
+  // Reproduces the z-image-control shape (prompt before image in the schema): an inline
+  // prompt arrives in aditus with no attached photo. The legacy (no-values) Form render
+  // reads `fields` in order, so this field's `fields` must carry ONLY the real missing
+  // field — otherwise the adapter re-asks for the already-filled prompt forever.
+  const modus = makeModus({
+    aditus: {
+      prompt: { type: 'text', required: true, description: 'Prompt' },
+      image: { type: 'image', required: true, description: 'Control image' },
+    },
+  })
+  const flow = new ExecuteFlow(depsFor(modus))
+  const ctx = makeCtx({ state: { modusId: 'mod-1', aditus: { prompt: 'a detailed photograph, dramatic lighting' }, browsePageIndex: 0 } })
+  const step = await flow.enter(ctx)
+  const p = step.primitives[0]
+  assert.equal(p.kind, 'Form')
+  if (p.kind === 'Form') {
+    assert.equal(p.values, undefined, 'gap-fill path renders single prompt (no card values)')
+    assert.deepEqual(p.fields.map(f => f.key), ['image'], 'only the actually-missing field is offered')
+    assert.equal(p.fields[0].type, 'image')
+  }
+})
+
 test('Mod • → Add: state.pinnedModels flows through _submit to inceptor.initiate', async () => {
   // Proves the dispatch→spec bridge's flow leg: pinned models carried from entry state
   // into the initiate call (sibling of shareTokenHint), so they land on the Actum.

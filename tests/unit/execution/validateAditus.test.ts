@@ -199,6 +199,22 @@ test('validateAditus: throws for document when result is empty string', () => {
   )
 })
 
+test('validateAditus: throws for image when the value is plain text, not a URL', () => {
+  // The exact misroute this guards: a gap-fill reply meant for a different field (or a
+  // user typing a caption where a photo was expected) landing on an image Porta as text.
+  const s = schema({ imageUrl: { type: 'image', required: true } })
+  assert.throws(
+    () => validateAditus(s, { imageUrl: 'a detailed photograph, dramatic lighting' }),
+    { message: 'aditus: field "imageUrl" must be a fetchable URL, got "a detailed photograph, dramatic lighting"' }
+  )
+})
+
+test('validateAditus: accepts a noema-private:// marker for a media type', () => {
+  const s = schema({ imageUrl: { type: 'image', required: true } })
+  const result = validateAditus(s, { imageUrl: 'noema-private://outputs/abc123' })
+  assert.deepEqual(result, { imageUrl: 'noema-private://outputs/abc123' })
+})
+
 // ---------------------------------------------------------------------------
 // 8. Unknown type — pass through as-is
 // ---------------------------------------------------------------------------
