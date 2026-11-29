@@ -1,0 +1,32 @@
+{
+  "templateId": "qwen-image-2-1-edit",
+  "version": "1",
+  "displayName": "Qwen-Image-2.1 — instruction edit",
+  "seedInputKey": "input_seed",
+  "loraCapable": false,
+  "upstream": {"template": "image_qwen_image_2_1_image_edit", "note": "the official template also wires an optional Qwen3.5-9B prompt-enhancer LLM behind a 'refine_prompt' switch that defaults off, and takes up to 10 reference images; this graph omits the enhancer (same simplification as qwen-image-2-1-v1) and the single-image aditus every other edit Essentia here uses (kontextedit, kleinedit, kleinedit4b, moss-image-edit) — no multi-reference-image aditus convention exists yet to extend."},
+  "inputTemplate": {
+    "1": { "class_type": "LoadImage",             "inputs": { "image": "PLACEHOLDER" } },
+    "2": { "class_type": "UNETLoader",            "inputs": { "unet_name": "qwen_image_2.1_int8_convrot.safetensors", "weight_dtype": "default" } },
+    "3": { "class_type": "CLIPLoader",            "inputs": { "clip_name": "qwen3vl_8b_int8_convrot.safetensors", "type": "qwen_image", "device": "default" } },
+    "4": { "class_type": "VAELoader",             "inputs": { "vae_name": "qwen_image_2.1_vae_bf16.safetensors" } },
+    "5": { "class_type": "QwenImage21Cache",      "inputs": { "model": ["2", 0], "device": "auto", "dtype": "default" } },
+    "6": { "class_type": "TextEncodeQwenImage21", "inputs": { "clip": ["3", 0], "vae": ["4", 0], "images.image_1": ["1", 0], "prompt": "PLACEHOLDER", "negative_prompt": "", "resolution": 0 } },
+    "7": { "class_type": "KSampler",              "inputs": { "model": ["5", 0], "positive": ["6", 0], "negative": ["6", 1], "latent_image": ["6", 2], "seed": 88888888, "steps": 25, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 1 } },
+    "8": { "class_type": "VAEDecode",             "inputs": { "samples": ["7", 0], "vae": ["4", 0] } },
+    "9": { "class_type": "SaveImage",             "inputs": { "images": ["8", 0], "filename_prefix": "qwen_image_2_1_edit" } }
+  },
+  "slotMap": {
+    "/1/inputs/image":  "image",
+    "/7/inputs/seed":   "input_seed",
+    "/7/inputs/steps":  "steps",
+    "/6/inputs/prompt": "prompt",
+    "/6/inputs/negative_prompt": "negative_prompt"
+  },
+  "requiredModels": [
+    { "role": "unet", "id": "intella.qwen-image-2-1-unet",   "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors", "dest": "diffusion_models/qwen_image_2.1_int8_convrot.safetensors" },
+    { "role": "clip", "id": "intella.qwen3vl-8b-qwen-image", "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors", "dest": "text_encoders/qwen3vl_8b_int8_convrot.safetensors" },
+    { "role": "vae",  "id": "intella.qwen-image-2-1-vae",    "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", "dest": "vae/qwen_image_2.1_vae_bf16.safetensors" }
+  ],
+  "platformHints": { "vramGb": 24 }
+}

@@ -819,6 +819,96 @@ export const INTELLA_MOSS_IMAGE_EDIT_LORA: Intella = {
   natum: new Date('2026-11-21'),
 }
 
+// ── Qwen-Image-2.1 (Comfy-Org repack, Qwen Research License) ────────────────
+// 7B single-stream DiT (Alibaba) + its own Qwen3-VL-8B text encoder + a dedicated VAE. Native
+// ComfyUI support (TextEncodeQwenImage21 + QwenImage21Cache) ships from v0.46.1; v0.46.4 is the
+// newest tag at the time this was added (verified by commit ancestry). UNVERIFIED on a real
+// pod — no GPU run through crystal has exercised this fundament yet (AGENTS.md: real gen
+// correctness is a staging concern, never claimed from a hermetic run); rth's own 4090 runs
+// predate this crystal wiring and used ComfyUI directly, not these Essentia/workflow seeds.
+//
+// LICENSE: ships under Alibaba's Qwen Research License Agreement — non-commercial only until a
+// separate commercial grant is held (same posture MiniMax H3 carried before its 2026-11-13
+// grant; see modelLicense.ts LICENSE_COMMERCIAL['qwen-research'] and LICENCE_GRANTS). Mony Group
+// requested a commercial license from Alibaba on 2026-11-17 (decisions.log, noema line); no
+// reply as of 2026-11-21 (noema/qwen-licence-reply-from-alibaba, follow-up due 2026-12-01). Until
+// a grant lands, commercialUse stays 'no' here — fail-closed, same as every other ungranted NC
+// base in this file — which keeps it off third-party-import catalog promotion. It does NOT block
+// running it as a first-party flow (the same posture already in effect for FLUX.1 Kontext /
+// FLUX.2 Klein 9B, both NC-licensed and both canonical Essentia below).
+export const INTELLA_QWEN_IMAGE_2_1_UNET: Intella = {
+  id: 'intella.qwen-image-2-1-unet',
+  nomen: 'Qwen-Image-2.1 7B DiT (int8 convrot)',
+  license: 'qwen-research',
+  commercialUse: 'no',
+  genus: 'model',
+  architectura: 'dit',
+  familia: 'qwen-image-2-1',
+  parametri: 7_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Qwen-Image-2.1', branch: 'main', filename: 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors',
+  sizeGb: 6.76,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-29'),
+}
+
+export const INTELLA_QWEN_IMAGE_2_1_TEXT_ENCODER: Intella = {
+  id: 'intella.qwen3vl-8b-qwen-image',
+  nomen: 'Qwen3-VL 8B (Qwen-Image-2.1 text encoder, int8 convrot)',
+  license: 'qwen-research',        // ships inside Comfy-Org/Qwen-Image-2.1, same repack license
+  commercialUse: 'no',
+  genus: 'embedding',
+  architectura: 'transformer',
+  parametri: 8_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Qwen-Image-2.1', branch: 'main', filename: 'text_encoders/qwen3vl_8b_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+  sizeGb: 8.71,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-29'),
+}
+
+export const INTELLA_QWEN_IMAGE_2_1_VAE: Intella = {
+  id: 'intella.qwen-image-2-1-vae',
+  nomen: 'Qwen-Image-2.1 VAE (bf16)',
+  license: 'qwen-research',        // ships inside Comfy-Org/Qwen-Image-2.1, same repack license
+  commercialUse: 'no',
+  genus: 'embedding',
+  architectura: 'vae',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Qwen-Image-2.1', branch: 'main', filename: 'vae/qwen_image_2.1_vae_bf16.safetensors' },
+    },
+  ],
+  dest: 'vae/qwen_image_2.1_vae_bf16.safetensors',
+  sizeGb: 0.65,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-29'),
+}
+
 export const INTELLA_SHOTVL_7B: Intella = {
   id: 'intella.shotvl-7b',
   nomen: 'ShotVL 7B (cinematography)',
@@ -1472,6 +1562,9 @@ export const CANONICAL_INTELLAE: Intella[] = [
   INTELLA_MOSS_IMAGE_TEXT_ENCODER,
   INTELLA_MOSS_IMAGE_VAE,
   INTELLA_MOSS_IMAGE_EDIT_LORA,
+  INTELLA_QWEN_IMAGE_2_1_UNET,
+  INTELLA_QWEN_IMAGE_2_1_TEXT_ENCODER,
+  INTELLA_QWEN_IMAGE_2_1_VAE,
   INTELLA_SHOTVL_7B,
   INTELLA_HEARTMULA_GEN,
   INTELLA_HEARTMULA_3B,
