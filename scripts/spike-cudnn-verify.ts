@@ -126,7 +126,9 @@ except Exception as e:
       let bootLog = ''
       let jobRow = ''
       try {
-        bootLog = (await ssh.exec('cat /tmp/trainer.log 2>/dev/null || true', { timeout: 15_000 })) ?? ''
+        // aitktrainer.py's nohup redirect names the log after the uploaded script
+        // (SecurePodClient._bootstrapDetached: `/tmp/${scriptName}.log`), not `trainer.log`.
+        bootLog = (await ssh.exec('cat /tmp/aitktrainer.py.log 2>/dev/null || true', { timeout: 15_000 })) ?? ''
         jobRow = (await ssh.exec(readStep, { timeout: 15_000 })) ?? ''
       } catch (e) {
         console.log(`[poll] ssh exec failed (retrying): ${(e as Error).message}`)
@@ -145,7 +147,7 @@ except Exception as e:
         if (status === 'error' || status === 'stopped') { verdict = 'other-error'; break }
       }
       if (/\bFAILED:/.test(bootLog)) {
-        console.log(`[poll] trainer.log tail:\n${bootLog.split('\n').slice(-25).join('\n')}`)
+        console.log(`[poll] aitktrainer.py.log tail:\n${bootLog.split('\n').slice(-25).join('\n')}`)
         verdict = /cudnn/i.test(bootLog) ? 'cudnn-error' : 'other-error'
         break
       }
