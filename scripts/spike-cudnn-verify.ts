@@ -2,8 +2,8 @@
 // spike-cudnn-verify — LIVE GPU spike: does the remote trainer arm clear step 0?
 // =============================================================================
 //
-// training-dies-at-step-zero-on-cudnn clause 1: actum 85abe995 bootstrapped clean then died
-// at training step 0 with CUDNN_STATUS_NOT_INITIALIZED. PR #718 (84fa658b) diagnosed it — the
+// training-dies-at-step-zero-on-cudnn clause 1: the original failing run bootstrapped clean then
+// died at training step 0 with CUDNN_STATUS_NOT_INITIALIZED. PR #718 (84fa658b) diagnosed it — the
 // bootstrap's `--no-deps` torch reinstall never restored the CUDA runtime wheels (cuDNN,
 // cuBLAS, ...) torch declares as its own deps, which ai-toolkit's unpinned pip install had
 // displaced — and pinned+reinstalled them alongside the torch trio.
