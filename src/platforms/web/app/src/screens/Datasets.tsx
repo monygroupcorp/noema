@@ -169,7 +169,10 @@ export function Datasets() {
         // Bounded and settled per file. `Promise.all` threw the whole batch away on one
         // rejection, so forty-nine good uploads were discarded to report the fiftieth.
         const batch = await runBatch(files, (file) => uploadAsset(file));
-        if (batch.ok.length === 0) throw new Error('nothing uploaded');
+        if (batch.ok.length === 0) {
+          const named = batch.failedIndexes.map((i, j) => `${files[i].name} (${batch.failureReasons[j]})`);
+          throw new Error(`nothing uploaded: ${named.join(', ')}`);
+        }
         await api.createDataset({ source: 'upload', name: name.trim(), modality, mediaUrls: batch.ok });
         if (batch.failedIndexes.length > 0) {
           const named = batch.failedIndexes.map((i, j) => `${files[i].name} (${batch.failureReasons[j]})`);
