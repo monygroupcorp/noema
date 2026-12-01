@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runBatch } from './upload';
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -53,5 +53,18 @@ describe('runBatch — fifty at once behaves (dataset-ingest-is-starved)', () =>
     const out = await runBatch([], async () => 1);
     expect(out.ok).toEqual([]);
     expect(out.failedIndexes).toEqual([]);
+  });
+});
+
+describe('uploadAsset — signs a typeless dropped image with the type its extension names', () => {
+  it('a .jpg the browser sniffed no type for is signed as image/jpeg, not as an empty type', async () => {
+    const { api } = await import('./api');
+    const sign = vi.spyOn(api, 'signUpload').mockResolvedValue({ signedUrl: 'https://put.test/x', permanentUrl: 'https://cdn.test/x.jpg' } as never);
+    const put = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
+    const { uploadAsset } = await import('./upload');
+    await expect(uploadAsset(new File(['x'], 'scan.JPG', { type: '' }))).resolves.toBe('https://cdn.test/x.jpg');
+    expect(sign).toHaveBeenCalledWith({ filename: 'scan.JPG', contentType: 'image/jpeg' });
+    expect((put.mock.calls[0][1] as RequestInit).headers).toEqual({ 'content-type': 'image/jpeg' });
+    sign.mockRestore(); put.mockRestore();
   });
 });

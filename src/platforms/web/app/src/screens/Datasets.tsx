@@ -13,6 +13,10 @@ import { HoldingToggle } from '../lib/HoldingToggle';
 import { liveRecords } from '../lib/muse';
 
 const MODALITIES: DatasetModality[] = ['image', 'video', 'audio', '3d'];
+
+/** Storage signs png/jpeg/webp only (storageRouter's ALLOWED_CONTENT_TYPES), so a video, audio
+ *  or 3d file picked here could only ever 400. Said up front instead of offering the picker. */
+const NON_IMAGE_UPLOAD_NOTE = 'Uploading is images only for now. Use “From a generation” to build a set of this kind.';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Datasets library (train-datasets-library-spec.md, render noema-train-datasets-library.png) —
@@ -158,6 +162,9 @@ export function Datasets() {
     setBusy(true); setErr(null);
     try {
       if (source === 'upload') {
+        // Storage signs images only; the picker below is not shown for another modality, so a
+        // file held from an earlier image choice must not go up labelled as video or audio.
+        if (modality !== 'image') throw new Error(NON_IMAGE_UPLOAD_NOTE);
         if (files.length === 0) throw new Error('drop at least one file');
         // Bounded and settled per file. `Promise.all` threw the whole batch away on one
         // rejection, so forty-nine good uploads were discarded to report the fiftieth.
@@ -331,42 +338,37 @@ export function Datasets() {
                 <button className={source === 'generation' ? 'on' : ''} disabled={busy} onClick={() => setSource('generation')}>From a generation</button>
               </div>
 
-              {source === 'upload' ? (
+              {source === 'upload' && modality !== 'image' ? (
+                <div className="sub mono">{NON_IMAGE_UPLOAD_NOTE}</div>
+              ) : source === 'upload' ? (
                 <div
                   className={dragOver ? 'drag-over' : undefined}
-                  style={modality === 'image' ? { borderRadius: 8, outline: dragOver ? '2px dashed var(--accent)' : undefined, outlineOffset: 4 } : undefined}
-                  onDragOver={modality !== 'image' ? undefined : (e) => { if (busy) return; e.preventDefault(); setDragOver(true); }}
-                  onDragLeave={modality !== 'image' ? undefined : () => setDragOver(false)}
-                  onDrop={modality !== 'image' ? undefined : (e) => {
+                  style={{ borderRadius: 8, outline: dragOver ? '2px dashed var(--accent)' : undefined, outlineOffset: 4 }}
+                  onDragOver={(e) => { if (busy) return; e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => {
                     e.preventDefault();
                     setDragOver(false);
                     if (!busy) addImageFiles(imagesFromDrop(e.nativeEvent));
                   }}
                 >
                   <input
-                    type="file" multiple accept={modality === 'image' ? UPLOADABLE_IMAGE_ACCEPT : 'video/*,audio/*'} disabled={busy}
-                    onChange={(e) => {
-                      const picked = Array.from(e.target.files ?? []);
-                      if (modality === 'image') { addImageFiles(picked); e.target.value = ''; } else setFiles(picked);
-                    }}
+                    type="file" multiple accept={UPLOADABLE_IMAGE_ACCEPT} disabled={busy}
+                    onChange={(e) => { addImageFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
                   />
-                  {modality === 'image' && (
-                    <>
-                      <button type="button" className="btn ghost sm" disabled={busy} style={{ marginLeft: 8 }}
-                        onClick={() => folderInput.current?.click()}>
-                        choose a folder
-                      </button>
-                      <input
-                        ref={folderInput} type="file" multiple disabled={busy} hidden
-                        aria-label="a folder of images to add"
-                        // @ts-expect-error — `webkitdirectory` has no type in React's DOM typings but every
-                        // evergreen browser honors it; it flattens subfolders into one FileList.
-                        webkitdirectory=""
-                        onChange={(e) => { addImageFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
-                      />
-                      <div className="sub mono" style={{ marginTop: 8, opacity: 0.7 }}>or drag images here, or paste one</div>
-                    </>
-                  )}
+                  <button type="button" className="btn ghost sm" disabled={busy} style={{ marginLeft: 8 }}
+                    onClick={() => folderInput.current?.click()}>
+                    choose a folder
+                  </button>
+                  <input
+                    ref={folderInput} type="file" multiple disabled={busy} hidden
+                    aria-label="a folder of images to add"
+                    // @ts-expect-error — `webkitdirectory` has no type in React's DOM typings but every
+                    // evergreen browser honors it; it flattens subfolders into one FileList.
+                    webkitdirectory=""
+                    onChange={(e) => { addImageFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+                  />
+                  <div className="sub mono" style={{ marginTop: 8, opacity: 0.7 }}>or drag images here, or paste one</div>
                   {files.length > 0 && <div className="sub mono" style={{ marginTop: 8 }}>{files.length} file{files.length === 1 ? '' : 's'} selected</div>}
                 </div>
               ) : (
