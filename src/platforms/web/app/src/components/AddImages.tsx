@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, type Dataset as DatasetT } from '../lib/api';
-import { imagesFrom, imagesFromClipboard, imagesFromDrop, mergeFiles } from '../lib/fileIngest';
+import {
+  imagesFrom, imagesFromClipboard, imagesFromDrop, mergeFiles, partitionUploadable, rejectedFilesNote, UPLOADABLE_IMAGE_ACCEPT,
+} from '../lib/fileIngest';
 import { appendFailureNote, appendMediaRequest } from '../lib/muse';
 import { runBatch, uploadAsset } from '../lib/upload';
 import '../screens/muse.css';
@@ -72,12 +74,18 @@ export function AddImages({
 
   // One entry point for the dialog, drag-drop, a pasted screenshot and a chosen folder — each
   // hands back a `File[]`, already filtered to images, and this is where they join the same
-  // pending list rather than four call sites each re-deriving it.
+  // pending list rather than four call sites each re-deriving it. A file storage will never sign
+  // (a GIF, an AVIF) stops here, named with its reason, instead of joining the list and 400ing
+  // at upload time; a HEIC passes, since uploadAsset converts it to a JPEG first.
   function addFiles(files: File[]) {
     if (files.length === 0) return;
-    setPending((cur) => mergeFiles(cur, files));
-    setStates({});
-    setMsg(null);
+    const { ok, rejected } = partitionUploadable(files);
+    if (ok.length > 0) {
+      setPending((cur) => mergeFiles(cur, ok));
+      setStates({});
+    }
+    const note = rejectedFilesNote(rejected);
+    setMsg(note ? { ok: false, text: note } : null);
   }
 
   // A paste anywhere on the page, while this panel is open, adds the screenshot or copied
@@ -165,7 +173,7 @@ export function AddImages({
           </div>
           <div className="muse-add-images-row">
             <input
-              type="file" accept="image/*" multiple disabled={appending}
+              type="file" accept={UPLOADABLE_IMAGE_ACCEPT} multiple disabled={appending}
               aria-label="images to add"
               onChange={(e) => { addFiles(imagesFrom(e.target.files ?? [])); e.target.value = ''; }}
             />

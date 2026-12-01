@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../shell/AppShell';
 import { Ic } from '../lib/icons';
 import { READINESS, MODALITY_TOKEN, custodyGlyph, CUSTODY_LABEL, datasetStatsLine, type Readiness } from '../lib/datasets';
-import { imagesFrom, imagesFromClipboard, imagesFromDrop, mergeFiles, partitionUploadable } from '../lib/fileIngest';
+import { imagesFrom, imagesFromClipboard, imagesFromDrop, mergeFiles, partitionUploadable, rejectedFilesNote, UPLOADABLE_IMAGE_ACCEPT } from '../lib/fileIngest';
 import { runBatch, uploadAsset } from '../lib/upload';
 import { api, getSession, type Dataset, type DatasetModality, type Vestigium } from '../lib/api';
 import { doorPath } from '../lib/entry';
@@ -125,9 +125,8 @@ export function Datasets() {
   function addImageFiles(incoming: File[]) {
     const { ok, rejected } = partitionUploadable(imagesFrom(incoming));
     addFiles(ok);
-    if (rejected.length > 0) {
-      setErr(`${rejected.length} file${rejected.length === 1 ? '' : 's'} can’t upload here — this app stores PNG, JPEG or WebP only: ${rejected.map((f) => f.name).join(', ')}`);
-    }
+    const note = rejectedFilesNote(rejected);
+    if (note) setErr(note);
   }
 
   useEffect(() => {
@@ -345,7 +344,7 @@ export function Datasets() {
                   }}
                 >
                   <input
-                    type="file" multiple accept={modality === 'image' ? 'image/png,image/jpeg,image/webp,image/heic,image/heif' : 'video/*,audio/*'} disabled={busy}
+                    type="file" multiple accept={modality === 'image' ? UPLOADABLE_IMAGE_ACCEPT : 'video/*,audio/*'} disabled={busy}
                     onChange={(e) => {
                       const picked = Array.from(e.target.files ?? []);
                       if (modality === 'image') { addImageFiles(picked); e.target.value = ''; } else setFiles(picked);

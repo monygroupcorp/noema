@@ -60,6 +60,18 @@ export function partitionUploadable(files: readonly File[]): { ok: File[]; rejec
   return { ok, rejected };
 }
 
+/** The `accept` attribute for every image picker: exactly what `partitionUploadable` lets
+ *  through, so the OS file dialog never offers a file the next step would reject. */
+export const UPLOADABLE_IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/heic,image/heif';
+
+/** The words a picker shows for what `partitionUploadable` rejected — each file named, with
+ *  the reason — or null when nothing was rejected. */
+export function rejectedFilesNote(rejected: readonly File[]): string | null {
+  if (rejected.length === 0) return null;
+  const n = rejected.length;
+  return `${n} file${n === 1 ? '' : 's'} can’t upload here — only PNG, JPEG, WebP or HEIC: ${rejected.map((f) => f.name).join(', ')}`;
+}
+
 /**
  * Image files pasted onto the page. A paste carries `kind: 'file'` items beside (or instead of)
  * any text — a screenshot tool or a copy from another app puts the image there, not on the

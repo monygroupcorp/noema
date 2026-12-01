@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { imagesFrom, imagesFromClipboard, imagesFromDrop, isImageFile, mergeFiles } from './fileIngest';
+import {
+  imagesFrom, imagesFromClipboard, imagesFromDrop, isImageFile, mergeFiles, partitionUploadable, rejectedFilesNote,
+  UPLOADABLE_IMAGE_ACCEPT,
+} from './fileIngest';
 
 const file = (name: string, type: string, lastModified = 1) =>
   new File(['x'], name, { type, lastModified });
@@ -96,5 +99,33 @@ describe('mergeFiles — the same image offered twice does not land twice', () =
   it('does nothing, successfully, for an empty incoming list', () => {
     const held = [file('a.png', 'image/png')];
     expect(mergeFiles(held, [])).toEqual(held);
+  });
+});
+
+describe('UPLOADABLE_IMAGE_ACCEPT — the dialog offers exactly what the gate lets through (upload-accept-lies-about-what-it-takes)', () => {
+  it('every type the accept attribute names passes partitionUploadable', () => {
+    const offered = UPLOADABLE_IMAGE_ACCEPT.split(',').map((t) => file(`x.${t.split('/')[1]}`, t));
+    expect(partitionUploadable(offered).rejected).toEqual([]);
+  });
+
+  it('names no wildcard, and no image type storage would 400 on', () => {
+    expect(UPLOADABLE_IMAGE_ACCEPT).not.toContain('*');
+    for (const t of ['image/gif', 'image/avif', 'image/bmp', 'image/svg+xml']) {
+      expect(UPLOADABLE_IMAGE_ACCEPT.split(',')).not.toContain(t);
+    }
+  });
+});
+
+describe('rejectedFilesNote — a rejected file names itself and the reason', () => {
+  it('says nothing when nothing was rejected', () => {
+    expect(rejectedFilesNote([])).toBeNull();
+  });
+
+  it('names each rejected file and what would have been accepted', () => {
+    const note = rejectedFilesNote([file('loop.gif', 'image/gif'), file('hdr.avif', 'image/avif')]);
+    expect(note).toContain('2 files');
+    expect(note).toContain('loop.gif');
+    expect(note).toContain('hdr.avif');
+    expect(note).toContain('PNG, JPEG, WebP or HEIC');
   });
 });
