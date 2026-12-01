@@ -10,6 +10,7 @@ import { useIdentity } from '../state/identity';
 import { useSession } from '../state/session';
 import { connectWallet } from '../lib/wallet';
 import { uploadAsset } from '../lib/upload';
+import { partitionUploadable, rejectedFilesNote, UPLOADABLE_IMAGE_ACCEPT } from '../lib/fileIngest';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -453,6 +454,9 @@ function AssetSlot({ label, url, onUploaded, onError, className, style }: {
   const [busy, setBusy] = useState(false);
   async function pick(file?: File) {
     if (!file) return;
+    // Same gate as the dataset pickers: a GIF or an SVG is an image, but storage never signs it.
+    const note = rejectedFilesNote(partitionUploadable([file]).rejected);
+    if (note) { onError(note); return; }
     setBusy(true);
     try { onUploaded(await uploadAsset(file)); }
     catch (e) { onError(msg(e)); }
@@ -469,7 +473,7 @@ function AssetSlot({ label, url, onUploaded, onError, className, style }: {
       onClick={() => inputRef.current?.click()}
     >
       {!url && <><span className="assetslot-l">{label}</span><span className="assetslot-h">{busy ? 'Uploading…' : 'Click to upload'}</span></>}
-      <input ref={inputRef} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <input ref={inputRef} type="file" accept={UPLOADABLE_IMAGE_ACCEPT} hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
     </button>
   );
 }

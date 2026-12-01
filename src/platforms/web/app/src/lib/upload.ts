@@ -12,6 +12,7 @@ import { isHeicFile } from './fileIngest';
 export const UPLOAD_CONCURRENCY = 4;
 
 const HEIC_NAME_RE = /\.(heic|heif)$/i;
+const TYPE_BY_EXT: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 
 /**
  * A HEIC/HEIF straight off an iPhone, re-encoded to a JPEG `File` storage will actually sign.
@@ -20,7 +21,12 @@ const HEIC_NAME_RE = /\.(heic|heif)$/i;
  * `heic2any` is dynamically imported so a batch with no HEIC in it never pays for the library.
  */
 async function toUploadableFile(file: File): Promise<File> {
-  if (!isHeicFile(file)) return file;
+  if (!isHeicFile(file)) {
+    // A dropped file the browser sniffed no type for passes the picker on its extension alone;
+    // signed as-is it would carry an empty contentType, which storage refuses.
+    const sniffed = !file.type && TYPE_BY_EXT[file.name.split('.').pop()?.toLowerCase() ?? ''];
+    return sniffed ? new File([file], file.name, { type: sniffed, lastModified: file.lastModified }) : file;
+  }
   const heic2any = (await import('heic2any')).default;
   const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
   const blob = Array.isArray(converted) ? converted[0] : converted;
