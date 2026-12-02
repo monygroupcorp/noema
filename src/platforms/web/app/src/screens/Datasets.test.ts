@@ -36,3 +36,24 @@ describe('the datasets library for a signed-out visitor (REFERENCES.md REF-20)',
     expect(SOURCE).toContain('>Published sets anyone can muse on — no set of your own needed.<');
   });
 });
+
+describe('the create-dataset modal offers video and audio pickers that match what storage signs (non-image-datasets-cannot-be-uploaded)', () => {
+  it('the video and audio pickers\' accept attribute is exactly what fileIngest says storage signs', () => {
+    expect(SOURCE).toContain("accept={mediaKind === 'video' ? UPLOADABLE_VIDEO_ACCEPT : UPLOADABLE_AUDIO_ACCEPT}");
+  });
+
+  it('a rejected video/audio file is named with its reason via mediaRejectionNote', () => {
+    expect(SOURCE).toContain('addMediaFiles');
+    expect(SOURCE).toContain('mediaRejectionNote');
+  });
+
+  it('3d still says up front that it is generation-only — no dead-end picker offered', () => {
+    expect(SOURCE).toContain("modality === '3d'");
+    expect(SOURCE).toContain('THREE_D_UPLOAD_NOTE');
+    expect(SOURCE).toContain('generation-only');
+  });
+
+  it('submitCreate refuses a held upload only for 3d — video and audio now reach the server', () => {
+    expect(SOURCE).toContain("if (modality === '3d') throw new Error(THREE_D_UPLOAD_NOTE);");
+  });
+});
