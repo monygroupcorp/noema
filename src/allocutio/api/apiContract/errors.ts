@@ -44,6 +44,7 @@ export const API_ERROR_CODES: ErrorCodeSpec[] = [
     { code: 'not_found.dataset', httpStatus: 404 },
     { code: 'not_found.partner_request', httpStatus: 404 },
     { code: 'not_found.partner_invoice', httpStatus: 404 },
+    { code: 'not_found.api_key', httpStatus: 404 },
     { code: 'not_found.querela', httpStatus: 404 },
     { code: 'input.model_not_resolved', httpStatus: 422 },
     // The balance cannot cover the reservation. NOT retryable: only funding the account changes
@@ -66,6 +67,9 @@ export const API_ERROR_CODES: ErrorCodeSpec[] = [
     // Payment was requested for an invoice that is already paid or was voided. NOT retryable:
     // both states are terminal, and the payer needs a different invoice, not a retry.
     { code: 'conflict.invoice_not_open', httpStatus: 409, retryable: false },
+    // The account already holds the most live personal API keys it may. NOT retryable: the caller
+    // revokes one, then mints again.
+    { code: 'conflict.too_many_api_keys', httpStatus: 409, retryable: false },
     // An invoice already covers this partner and period. NOT retryable: a period is billed once,
     // and re-issuing goes through voiding the first invoice.
     { code: 'conflict.period_already_billed', httpStatus: 409, retryable: false },
