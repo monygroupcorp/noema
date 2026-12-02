@@ -11,7 +11,7 @@ describe('nonImageGrowthNote — what a non-image dataset is told instead of the
     expect(nonImageGrowthNote('3d')).toContain('3D');
   });
 
-  it('says growth comes from generations, not uploads', () => {
-    expect(nonImageGrowthNote('video')).toMatch(/generations, not uploads/);
+  it('says growth is a generation append, not wired into this screen', () => {
+    expect(nonImageGrowthNote('video')).toMatch(/generation append/);
   });
 });
