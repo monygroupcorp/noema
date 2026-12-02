@@ -290,6 +290,40 @@ export const FUNDAMENTUM_MOSS_IMAGE_COMFYUI: Fundamentum = {
 }
 
 /**
+ * Qwen-Image-2.1 · ComfyUI — the 7B Qwen-Image-2.1 DiT stack (Alibaba, Qwen Research License):
+ * diffusion model + its own Qwen3-VL-8B text encoder + a dedicated VAE, shared between the t2i
+ * and edit flows.
+ *
+ * `comfyRef` IS LOAD-BEARING, same caveat as every other ComfyUI fundament here: Qwen-Image-2.1's
+ * `TextEncodeQwenImage21` / `QwenImage21Cache` nodes only exist from comfyanonymous/ComfyUI
+ * v0.46.1 onward (verified by commit ancestry over the tagged releases); v0.46.4 is the newest
+ * tagged release at the time this was added. Drop it and the pod boots healthy with no
+ * Qwen-Image-2.1 nodes in it. UNVERIFIED on a real pod — no GPU run through crystal has
+ * exercised this fundament yet (AGENTS.md: real gen correctness is a staging concern, never
+ * claimed from a hermetic run); rth's informal 4090 runs predate this wiring and drove ComfyUI
+ * directly, not these seeds.
+ */
+export const FUNDAMENTUM_QWEN_IMAGE_2_1_COMFYUI: Fundamentum = {
+  id: 'qwen-image-2-1-comfyui',
+  nomen: 'Qwen-Image-2.1 · ComfyUI',
+  versio: '1.0.0',
+  contentHash: '',
+  imageId: 'runpod/pytorch',
+  imageVersion: '2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04',
+  runtime: 'ComfyUI',
+  comfyRef: 'v0.46.4',
+  intellae: [
+    { id: 'intella.qwen-image-2-1-unet',      role: 'unet' },
+    { id: 'intella.qwen3vl-8b-qwen-image',    role: 'clip' },
+    { id: 'intella.qwen-image-2-1-vae',       role: 'vae' },
+  ],
+  vramGb: 24,
+  canonica: true,
+  natum: new Date('2026-11-29'),
+  mutatum: new Date('2026-11-29'),
+}
+
+/**
  * Upscale · ComfyUI — the lightest image substrate: an ESRGAN upscaler only, no checkpoint. The
  * model-only upscale flow (UpscaleModelLoader + ImageUpscaleWithModel) needs no diffusion model, so
  * this fundament carries just the 4x-UltraSharp weight and runs on a small pod.
@@ -634,6 +668,7 @@ export const CANONICAL_FUNDAMENTA: Fundamentum[] = [
   FUNDAMENTUM_ZIMAGE_TURBO_COMFYUI,
   FUNDAMENTUM_KREA2_TURBO_COMFYUI,
   FUNDAMENTUM_MOSS_IMAGE_COMFYUI,
+  FUNDAMENTUM_QWEN_IMAGE_2_1_COMFYUI,
   FUNDAMENTUM_COMFYUI_BASE,
   FUNDAMENTUM_UPSCALE_COMFYUI,
   FUNDAMENTUM_QWEN_VL_VLLM,
