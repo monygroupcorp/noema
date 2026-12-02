@@ -1,5 +1,5 @@
 import type { SecretProvider } from './secrets';
-import { j } from './core';
+import { j, jApi } from './core';
 import { authHeaders, readHeaders } from './session';
 
 // Account settings (mirror the backend Consuetudo shapes).
@@ -46,7 +46,27 @@ export interface MeView {
   admin?: boolean;
 }
 
+/** One personal API key as the holder sees it in their list (GET /v1/me/api-keys). The secret
+ *  is never part of it — it exists only in the mint response. */
+export interface PersonalApiKey {
+  keyPrefix: string;
+  status: 'active' | 'inactive';
+  label?: string;
+  natum?: string;
+}
+
 const accountApi = {
+  // ── Personal API keys — the account calling from outside the app, on its own credits ─────
+  // GET /v1/me/api-keys — every personal key on the account, newest first, plus the live cap.
+  listApiKeys: () => fetch('/v1/me/api-keys', { headers: readHeaders() }).then(jApi<{ keys: PersonalApiKey[]; max: number }>),
+  // POST /v1/me/api-keys — mint one. The raw `apiKey` is in this response and never again.
+  mintApiKey: (label?: string) =>
+    fetch('/v1/me/api-keys', { method: 'POST', headers: authHeaders(), body: JSON.stringify(label ? { label } : {}) })
+      .then(jApi<{ apiKey: string; key: PersonalApiKey }>),
+  // DELETE /v1/me/api-keys/:prefix — revoke one; it stops working on its next request.
+  revokeApiKey: (keyPrefix: string) =>
+    fetch(`/v1/me/api-keys/${encodeURIComponent(keyPrefix)}`, { method: 'DELETE', headers: authHeaders() }).then(jApi<{ revoked: string }>),
+
   // ── Account settings (Consuetudinum, owner-keyed / anon-capable) ─────────────
   // GET /v1/me — appearance (Profile) + generation defaults (Preferences) + bindings.
   getMe: () => fetch('/v1/me', { headers: readHeaders() }).then(j<MeView>),
