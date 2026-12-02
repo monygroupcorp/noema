@@ -20,7 +20,7 @@ import type { IssuerStore } from '../../types/issuer.js'
 import type { ErasedDenylistStore } from '../../types/erasure.js'
 import type { CredentialAcceptors, ApiKeyIdentity } from './IdentityResolver.js'
 import { AgentJwtVerifier, type JwksFetch } from './AgentJwtVerifier.js'
-import { PARTNER_KEY_NAME } from '../../crystal/apiKeys.js'
+import { PARTNER_KEY_NAME, PERSONAL_KEY_NAME } from '../../crystal/apiKeys.js'
 
 /**
  * One verified `users.apiKeys[]` record, as the injected key lookup hands it over.
@@ -213,10 +213,15 @@ export function makeCredentialAcceptors(deps: AcceptorDeps): CredentialAcceptors
             const version = typeof acct.contractVersion === 'string' ? acct.contractVersion : undefined
             if (!(await partnerKeyAdmitted(animaId, version))) return null
           }
+          // A personal key is the account itself, calling from outside the app: its runs spend
+          // the account's own credits and nothing more. The key prefix is what the B2B meter (and
+          // the partner-only refusals) key on, so leaving it off keeps a personal key's calls out
+          // of partner invoicing entirely — it is metered the way the app is, by the ledger.
+          const metered = acct.keyPrefix !== undefined && acct.keyName !== PERSONAL_KEY_NAME
           return {
             animaId,
             ...(ceiling !== undefined ? { maxImpetusPerRun: ceiling } : {}),
-            ...(acct.keyPrefix !== undefined ? { keyPrefix: acct.keyPrefix } : {}),
+            ...(metered ? { keyPrefix: acct.keyPrefix } : {}),
           }
         }
       : undefined,
