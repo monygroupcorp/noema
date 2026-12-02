@@ -1030,18 +1030,18 @@ i[data-lucide]{display:inline-flex;width:16px;height:16px}              /* pre-h
 /* Composes with its sibling pills in every respect, weight included (D-42): the screen's own
    action is the one filled button, and nothing in the topbar outranks it. */
 .pc-start{font-weight:500}
-.pc-start svg.lucide{width:14px;height:14px}
+.pc-start svg.lucide, .pc-signin svg.lucide{width:14px;height:14px}
 /* The ring follows the visible pill, not the hit extension below (D-44). */
 .pc-pill:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 /* On a phone or any coarse pointer the three pressable pills (credits, identity, start) keep
-   their 32px visible height but tap as 44px (D-43): a transparent pseudo extends the hit box
+   their 32px visible height but tap as 44px (D-43) — and so does the signed-out sign-in pill: a transparent pseudo extends the hit box
    above and below. It is placed against the padding box, 30px inside the 1px border, so -7px
    each way makes 44. Padding would have grown the bar from 57px to 69px; the extension lives in
    the bar's own 12px vertical padding, so the bar, the crumb and the row stay as they are.
    Horizontal reach is unchanged so the pills' 7px gap never overlaps. The compute readout is a
    span, not a control, and gets none. */
 @media (max-width:760px),(hover:none) and (pointer:coarse){
-  .pc-pill.credits::before, .pc-pill.id-chip::before, .pc-pill.pc-start::before{content:"";position:absolute;inset:-7px 0}
+  .pc-pill.credits::before, .pc-pill.id-chip::before, .pc-pill.pc-start::before, .pc-pill.pc-signin::before{content:"";position:absolute;inset:-7px 0}
 }
 
 /* account dropdown — restrained, posture-rich (noema-account-dropdown.png) */

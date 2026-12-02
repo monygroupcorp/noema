@@ -3,10 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useIdentity } from '../state/identity';
 import { useSession } from '../state/session';
 import { api } from '../lib/api';
-import { clearOnboarded } from '../lib/entry';
+import { clearOnboarded, signInPath } from '../lib/entry';
 import { Ic } from '../lib/icons';
 import { Chip } from './Chip';
-import { useDoorHere } from './AccountGate';
 import { BuyCreditsModal } from '../screens/BuyCreditsModal';
 import { guardedClick, guardedNavigate } from '../lib/dirtyGuard';
 
@@ -27,7 +26,7 @@ export function Account({ start = true }: { start?: boolean } = {}) {
   const { session, signOutActive, signOutAll, accounts } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
-  const door = useDoorHere();
+  const signInHere = signInPath(location.pathname + location.search);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<CSSProperties>({});
   const [liveCredits, setLiveCredits] = useState<string | null>(null);
@@ -85,9 +84,10 @@ export function Account({ start = true }: { start?: boolean } = {}) {
   // Drop every held login, clear the local onboarded flag, and return to the front door. The
   // sharpest exit: it discards unsaved work AND signs the user out, so the guard runs first.
   const signOutEverything = () => guardedNavigate((to) => { signOutAll(); clearOnboarded(); navigate(to); }, '/');
-  // Signing in from the app chrome returns to the screen the menu was opened over, so the
-  // account someone just made is one they arrive back holding, on the page they wanted it for.
-  const signIn = () => guardedNavigate(navigate, door);
+  // Signing in from the app chrome opens the door on its sign-in form and returns to the screen
+  // it was pressed on, so the account someone signs into is one they arrive back holding, on the
+  // page they wanted it for.
+  const signIn = () => guardedNavigate(navigate, signInHere);
 
   return (
     <div className="posture">
@@ -103,6 +103,10 @@ export function Account({ start = true }: { start?: boolean } = {}) {
       <button className="pc-pill id-chip" ref={btnRef} onClick={toggle}>
         <Chip d={ident} /><span className="nm">{anon ? 'Anonymous' : 'You'}</span><span className="cv"><Ic name="chevron-down" /></span>
       </button>
+      {/* Signed out, the way back in sits in the bar itself rather than inside the identity menu
+          or behind the Keyring: someone who has an account should not have to go looking for
+          where to say so. Same pill weight as its neighbours — it is not the screen's action. */}
+      {!signedIn && <Link to={signInHere} className="pc-pill pc-signin" onClick={guardedClick}><Ic name="circle-user" /> Sign in</Link>}
       {start && <Link to="/chat" className="pc-pill pc-start" onClick={guardedClick}><Ic name="plus" /> Start</Link>}
 
       {open && (
