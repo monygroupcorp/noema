@@ -145,12 +145,31 @@ const ZIMAGE: BaseFacts = {
   rank: 32, lr: '1e-4', resolution: '512, 768, 1024',
 }
 
+// Qwen-Image-2.1 (Alibaba, 7B single-stream DiT + Qwen3-VL-8B text encoder + RGBA VAE). UNLIKE
+// Qwen-Image 1.0 (Apache-2.0), 2.1 ships under the Qwen Research License — non-commercial/research
+// use only; commercial use needs a separate grant from Alibaba (email in the license text). The
+// card must say so plainly: `license: other` + `license_name: qwen-research`, not apache-2.0, and
+// the attribution notice carries the restriction into every page that mirrors this card.
+const QWEN_IMAGE_2: BaseFacts = {
+  displayBase: 'Qwen-Image-2.1',
+  baseRepo: 'Qwen/Qwen-Image-2.1',
+  inferenceRepo: 'Qwen/Qwen-Image-2.1',
+  pipelineClass: 'QwenImage21Pipeline',
+  license: 'other',
+  licenseName: 'qwen-research',
+  licenseLink: 'https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE',
+  attribution: 'This LoRA is a derivative of [Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1), which Alibaba licenses under the **Qwen Research License** — research and evaluation use only. Commercial use of this LoRA (or of Qwen-Image-2.1 itself) requires a separate commercial license from Alibaba; see the license link above. Not an official Qwen product nor endorsed by Alibaba.',
+  tags: ['text-to-image', 'lora', 'diffusers', 'qwen-image', 'qwen', 'noema'],
+  rank: 32, lr: '1e-4', resolution: '512, 768, 1024',
+}
+
 /** Map an Intella `familia` to its card facts. Unknown familiae fall back to FLUX.1 [dev]. */
 function baseFacts(familia?: string): BaseFacts {
   const f = (familia ?? '').toLowerCase()
   if (f.includes('zimage') || f.includes('z-image')) return ZIMAGE
   if (f.includes('krea')) return KREA2
   if (f.includes('klein') || f.includes('flux2')) return KLEIN_4B
+  if (f.includes('qwen')) return QWEN_IMAGE_2
   return FLUX1_DEV
 }
 

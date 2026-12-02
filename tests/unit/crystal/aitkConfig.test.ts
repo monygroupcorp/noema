@@ -2,7 +2,7 @@
 // steps} into the ai-toolkit ui_trainer yaml from a per-base-model preset. Deterministic.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildAitkConfig, resolveBasePreset, buildAitkCaptionConfig, DEFAULT_CAPTION_PROMPT, deriveSamplePrompts, parseSamplePrompts, DEFAULT_SAMPLE_PROMPTS } from '../../../src/crystal/aitkConfig.js'
+import { buildAitkConfig, resolveBasePreset, canonicalFamilia, buildAitkCaptionConfig, DEFAULT_CAPTION_PROMPT, deriveSamplePrompts, parseSamplePrompts, DEFAULT_SAMPLE_PROMPTS } from '../../../src/crystal/aitkConfig.js'
 
 test('buildAitkConfig: user knobs + klein-4b preset → a complete ui_trainer config', () => {
   const yaml = buildAitkConfig({ name: 'koh', datasetPath: '/mnt/data/datasets/koh', triggerWord: 'koh', baseModel: 'flux2-klein-4b', steps: 500 })
@@ -36,6 +36,25 @@ test('buildAitkConfig: resumeFrom emits network.pretrained_lora_path (weights-on
   assert.match(resumed, /pretrained_lora_path: "\/aitk\/resume\.safetensors"/)
   const fresh = buildAitkConfig({ name: 'r', datasetPath: '/d', triggerWord: 't', baseModel: 'klein-4b', steps: 500 })
   assert.doesNotMatch(fresh, /pretrained_lora_path/)
+})
+
+test('buildAitkConfig: qwen-image-2.1 preset — arch, pre-quantized convrot8 qtype/qtype_te, shift timestep, CFG-1 sampling', () => {
+  assert.equal(resolveBasePreset('qwen2.1').arch, 'qwen_image_2')          // alias → canonical
+  const yaml = buildAitkConfig({ name: 'hb', datasetPath: '/d', triggerWord: 'hbq', baseModel: 'qwen-image-2.1', steps: 2000 })
+  assert.match(yaml, /name_or_path: "Comfy-Org\/Qwen-Image-2\.1"/)
+  assert.match(yaml, /arch: "qwen_image_2"/)
+  assert.match(yaml, /qtype: "convrot8"/)
+  assert.match(yaml, /qtype_te: "convrot8"/)
+  assert.match(yaml, /timestep_type: "shift"/)
+  assert.match(yaml, /guidance_scale: 1/)
+  assert.equal(canonicalFamilia('qwen-image-2.1'), 'qwen-image-2')
+})
+
+test('buildAitkConfig: other presets keep their existing timestep/guidance/qtype_te-absent defaults', () => {
+  const yaml = buildAitkConfig({ name: 'koh', datasetPath: '/d', triggerWord: 'koh', baseModel: 'klein-4b', steps: 500 })
+  assert.match(yaml, /timestep_type: "weighted"/)
+  assert.match(yaml, /guidance_scale: 4/)
+  assert.doesNotMatch(yaml, /qtype_te:/)
 })
 
 test('buildAitkConfig: an unknown base model is a hard error (no silent default)', () => {

@@ -154,6 +154,17 @@ test('renderModelCard: a long multi-line dataset caption is one-lined + clipped 
   assert.ok(!caption.includes('|'))                                     // inner pipes escaped → table not broken
 })
 
+test('renderModelCard: qwen-image-2 familia derives the Qwen Research License, not apache', () => {
+  const card = renderModelCard({ ...MODEL, familia: 'qwen-image-2', trainingSteps: 2000 })
+  assert.match(card, /license: other/)
+  assert.match(card, /license_name: qwen-research/)
+  assert.match(card, /license_link: https:\/\/huggingface\.co\/Qwen\/Qwen-Image-2\.1\/blob\/main\/LICENSE/)
+  assert.match(card, /base_model: Qwen\/Qwen-Image-2\.1/)
+  assert.match(card, /from diffusers import QwenImage21Pipeline/)
+  assert.match(card, /research and evaluation use only/)
+  assert.doesNotMatch(card, /license: apache-2\.0/)
+})
+
 test('renderModelCard: unknown familia falls back to FLUX.1 [dev] facts', () => {
   const card = renderModelCard({ ...MODEL, familia: undefined })
   assert.match(card, /base_model: black-forest-labs\/FLUX\.1-dev/)
