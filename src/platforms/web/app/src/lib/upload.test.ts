@@ -63,7 +63,7 @@ describe('uploadAsset — signs a typeless dropped image with the type its exten
     const put = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
     const { uploadAsset } = await import('./upload');
     await expect(uploadAsset(new File(['x'], 'scan.JPG', { type: '' }))).resolves.toBe('https://cdn.test/x.jpg');
-    expect(sign).toHaveBeenCalledWith({ filename: 'scan.JPG', contentType: 'image/jpeg' });
+    expect(sign).toHaveBeenCalledWith({ filename: 'scan.JPG', contentType: 'image/jpeg', size: 1 });
     expect((put.mock.calls[0][1] as RequestInit).headers).toEqual({ 'content-type': 'image/jpeg' });
     sign.mockRestore(); put.mockRestore();
   });
