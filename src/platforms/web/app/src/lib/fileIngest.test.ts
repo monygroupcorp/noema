@@ -2,10 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
   imagesFrom, imagesFromClipboard, imagesFromDrop, isImageFile, mergeFiles, partitionUploadable, rejectedFilesNote,
   UPLOADABLE_IMAGE_ACCEPT,
+  isUploadableVideoFile, isUploadableAudioFile, partitionUploadableMedia, mediaRejectionNote,
+  UPLOADABLE_VIDEO_ACCEPT, UPLOADABLE_AUDIO_ACCEPT, VIDEO_MAX_BYTES, AUDIO_MAX_BYTES,
 } from './fileIngest';
 
 const file = (name: string, type: string, lastModified = 1) =>
   new File(['x'], name, { type, lastModified });
+
+// A File whose reported `.size` is forced rather than allocated — a 200MB+1 buffer would make
+// the oversize test itself slow and memory-heavy for no reason.
+const sizedFile = (name: string, type: string, size: number) => {
+  const f = new File(['x'], name, { type });
+  Object.defineProperty(f, 'size', { value: size });
+  return f;
+};
 
 describe('isImageFile — one filter for drop, paste and a folder walk (dataset-ingest-is-starved)', () => {
   it('passes a typed image file', () => {
@@ -127,5 +137,66 @@ describe('rejectedFilesNote — a rejected file names itself and the reason', ()
     expect(note).toContain('loop.gif');
     expect(note).toContain('hdr.avif');
     expect(note).toContain('PNG, JPEG, WebP or HEIC');
+  });
+});
+
+describe('isUploadableVideoFile / isUploadableAudioFile — exactly what storageRouter signs (non-image-datasets-cannot-be-uploaded)', () => {
+  it('accepts video/mp4 and audio/mpeg by MIME type', () => {
+    expect(isUploadableVideoFile(file('clip.mp4', 'video/mp4'))).toBe(true);
+    expect(isUploadableAudioFile(file('track.mp3', 'audio/mpeg'))).toBe(true);
+  });
+
+  it('rejects another video or audio type storage never signs', () => {
+    expect(isUploadableVideoFile(file('clip.webm', 'video/webm'))).toBe(false);
+    expect(isUploadableAudioFile(file('track.wav', 'audio/wav'))).toBe(false);
+  });
+
+  it('falls back to the extension when the browser sniffed no type', () => {
+    expect(isUploadableVideoFile(file('clip.mp4', ''))).toBe(true);
+    expect(isUploadableAudioFile(file('track.mp3', ''))).toBe(true);
+  });
+
+  it('the accept strings name no wildcard and exactly the one signed type each', () => {
+    expect(UPLOADABLE_VIDEO_ACCEPT).toBe('video/mp4');
+    expect(UPLOADABLE_AUDIO_ACCEPT).toBe('audio/mpeg');
+  });
+});
+
+describe('partitionUploadableMedia / mediaRejectionNote — wrong type and over-cap are each their own reason', () => {
+  it('keeps a correctly-typed file under the cap', () => {
+    const f = sizedFile('clip.mp4', 'video/mp4', 1024);
+    const { ok, rejected } = partitionUploadableMedia([f], isUploadableVideoFile, VIDEO_MAX_BYTES);
+    expect(ok).toEqual([f]);
+    expect(rejected).toEqual([]);
+  });
+
+  it('rejects the wrong type with "wrong type", not a size complaint', () => {
+    const f = file('song.wav', 'audio/wav');
+    const { ok, rejected } = partitionUploadableMedia([f], isUploadableAudioFile, AUDIO_MAX_BYTES);
+    expect(ok).toEqual([]);
+    expect(rejected).toEqual([{ file: f, reason: 'wrong type' }]);
+  });
+
+  it('rejects a correctly-typed file over the cap, named with the cap, not "wrong type"', () => {
+    const f = sizedFile('huge.mp4', 'video/mp4', VIDEO_MAX_BYTES + 1);
+    const { ok, rejected } = partitionUploadableMedia([f], isUploadableVideoFile, VIDEO_MAX_BYTES);
+    expect(ok).toEqual([]);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toContain('MB cap');
+  });
+
+  it('mediaRejectionNote names each rejected file with its own reason', () => {
+    const wrongType = file('song.wav', 'audio/wav');
+    const tooBig = sizedFile('huge.mp3', 'audio/mpeg', AUDIO_MAX_BYTES + 1);
+    const { rejected } = partitionUploadableMedia([wrongType, tooBig], isUploadableAudioFile, AUDIO_MAX_BYTES);
+    const note = mediaRejectionNote(rejected);
+    expect(note).toContain('2 files');
+    expect(note).toContain('song.wav (wrong type)');
+    expect(note).toContain('huge.mp3');
+    expect(note).toContain('MB cap');
+  });
+
+  it('says nothing when nothing was rejected', () => {
+    expect(mediaRejectionNote([])).toBeNull();
   });
 });

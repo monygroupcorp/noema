@@ -98,6 +98,56 @@ test('missing filename/contentType → 400', async () => {
   assert.equal(res.status, 400)
 })
 
+// ── non-image-datasets-cannot-be-uploaded: one video + one audio type, each byte-capped ──────
+
+test('video/mp4 under the cap, with size declared → 200, presigns with video ext', async () => {
+  const store = mockStore()
+  const res = await request(app(store)).post('/api/v1/storage/uploads/sign')
+    .set('x-api-key', 'me').send({ filename: 'clip.mp4', contentType: 'video/mp4', size: 1024 })
+  assert.equal(res.status, 200)
+  assert.match(res.body.key, /\.mp4$/)
+  assert.equal(store.signed[0]?.contentType, 'video/mp4')
+})
+
+test('audio/mpeg under the cap, with size declared → 200, presigns with audio ext', async () => {
+  const store = mockStore()
+  const res = await request(app(store)).post('/api/v1/storage/uploads/sign')
+    .set('x-api-key', 'me').send({ filename: 'track.mp3', contentType: 'audio/mpeg', size: 1024 })
+  assert.equal(res.status, 200)
+  assert.match(res.body.key, /\.mp3$/)
+})
+
+test('video/mp4 with no size declared → 400, never presigns (images still need no size)', async () => {
+  const store = mockStore()
+  const res = await request(app(store)).post('/api/v1/storage/uploads/sign')
+    .set('x-api-key', 'me').send({ filename: 'clip.mp4', contentType: 'video/mp4' })
+  assert.equal(res.status, 400)
+  assert.equal(store.signed.length, 0)
+})
+
+test('video/mp4 over the cap → 400, never presigns', async () => {
+  const store = mockStore()
+  const res = await request(app(store)).post('/api/v1/storage/uploads/sign')
+    .set('x-api-key', 'me').send({ filename: 'clip.mp4', contentType: 'video/mp4', size: 1024 * 1024 * 1024 })
+  assert.equal(res.status, 400)
+  assert.equal(store.signed.length, 0)
+})
+
+test('audio/mpeg over the cap → 400, never presigns', async () => {
+  const store = mockStore()
+  const res = await request(app(store)).post('/api/v1/storage/uploads/sign')
+    .set('x-api-key', 'me').send({ filename: 'track.mp3', contentType: 'audio/mpeg', size: 500 * 1024 * 1024 })
+  assert.equal(res.status, 400)
+  assert.equal(store.signed.length, 0)
+})
+
+test('an image still needs no size at all — unbounded and unchanged', async () => {
+  const store = mockStore()
+  const res = await request(app(store)).post('/api/v1/storage/uploads/sign')
+    .set('x-api-key', 'me').send({ filename: 'huge.png', contentType: 'image/png', size: 10 * 1024 * 1024 * 1024 })
+  assert.equal(res.status, 200)
+})
+
 test('store without presign capability → 503, never throws', async () => {
   const noPresign: ObjectStore = { async put(k) { return k }, async del() {} }
   const res = await request(app(noPresign)).post('/api/v1/storage/uploads/sign')
