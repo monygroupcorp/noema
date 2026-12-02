@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../shell/AppShell';
 import { BACK, LoadFailure } from '../components/LoadFailure';
-import { custodyGlyph, datasetStatsLine, gardenSummaryLine, isGardenOpen, toggleGardenId } from '../lib/datasets';
+import { custodyGlyph, datasetStatsLine, gardenSummaryLine, isGardenOpen, nonImageGrowthNote, toggleGardenId } from '../lib/datasets';
 import { api, type Dataset as DatasetT, type MuseSessionView } from '../lib/api';
 import {
   ARCHIVE_MEANING,
@@ -515,15 +515,22 @@ export function Dataset() {
             )}
 
             {/* Growing the set (noema-265) — against the grid it grows, and the append's response
-                is what the screen re-renders from. */}
-            <AddImages
-              dataset={working}
-              open={addOpen}
-              onOpenChange={setAddOpen}
-              onAppended={(updated) => setDatasets((ds) => replaceDataset(ds, updated))}
-              next={afterAppend}
-              title="add images to this dataset"
-            />
+                is what the screen re-renders from. AddImages ingests images only (its picker,
+                drop zone and paste handler all filter to image files), so it is offered only to
+                an image dataset; mounting it against a video/audio/3d set would offer an append
+                that can never match the set's own modality. */}
+            {d.modality === 'image' ? (
+              <AddImages
+                dataset={working}
+                open={addOpen}
+                onOpenChange={setAddOpen}
+                onAppended={(updated) => setDatasets((ds) => replaceDataset(ds, updated))}
+                next={afterAppend}
+                title="add images to this dataset"
+              />
+            ) : (
+              <p className="ds-panel-note">{nonImageGrowthNote(d.modality)}</p>
+            )}
           </div>
 
           {/* the panels */}

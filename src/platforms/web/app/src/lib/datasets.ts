@@ -88,6 +88,19 @@ export const MODALITY_TOKEN: Record<Modality, string> = {
   image: 'var(--m-image)', video: 'var(--m-video)', audio: 'var(--m-audio)', '3d': 'var(--m-3d)',
 };
 
+// noema-add-images-ignores-dataset-modality — `AddImages` (components/AddImages.tsx) only ever
+// ingests images: the picker, the drop zone and the clipboard paste are all filtered to image
+// files before anything reaches `uploadAsset`. Mounting it against a video, audio or 3d
+// dataset offers an append that can never match the set's own modality, so a caller gates it to
+// `modality === 'image'` and shows this instead for every other one. Growing such a set is a
+// `source: 'generation'` append (`AddDatasetMediaRequest`, `addDatasetMedia`) — real on the
+// server, not yet wired to any control on this screen.
+export function nonImageGrowthNote(modality: Modality): string {
+  const label = modality === '3d' ? '3D' : modality;
+  return `this is a ${label} set — an image append would mix modality, so it isn't offered here. `
+    + `${label} media comes from generations, not uploads, and growing an existing set that way isn't on this screen yet.`;
+}
+
 const CAPS = (n: number): Captionset[] => ([
   { id: 'nl', name: 'natural language', method: 'Florence-2', custody: 'remote', coverage: '12/12' },
   { id: 'booru', name: 'booru tags', method: 'WD14', custody: 'local', coverage: '12/12' },

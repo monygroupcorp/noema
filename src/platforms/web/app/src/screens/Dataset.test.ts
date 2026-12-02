@@ -109,6 +109,20 @@ describe('Dataset chip garden — read-only, no curation affordance (noema-323)'
   });
 });
 
+// noema-add-images-ignores-dataset-modality — AddImages ingests images only, so mounting it
+// against a video/audio/3d dataset would offer an append that can never match the set's own
+// modality. No jsdom here either, so this asserts against the component's own source: the
+// panel is gated on modality and a non-image dataset is told the real alternative instead.
+describe('AddImages is offered only to an image dataset, non-image says how it grows instead', () => {
+  it('gates the panel on the dataset\'s modality', () => {
+    expect(SOURCE).toMatch(/d\.modality === 'image' \?/);
+  });
+
+  it('renders nonImageGrowthNote for every other modality', () => {
+    expect(SOURCE).toContain('nonImageGrowthNote(d.modality)');
+  });
+});
+
 describe('a dataset that cannot be opened offers the way back (D-62)', () => {
   it('renders the shared state, back to Datasets', () => {
     expect(SOURCE).toContain('<LoadFailure ');
