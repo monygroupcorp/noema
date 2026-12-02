@@ -205,6 +205,11 @@ export function makeCredentialAcceptors(deps: AcceptorDeps): CredentialAcceptors
           // costs no persona lookup and mints no anima on a key that will not be admitted.
           const ceiling = parseKeyImpetusCeiling(acct.maxImpetusPerRun)
           if (ceiling === null) return null
+          // An erased account's keys die with it. Erasure deletes the account's personae but not
+          // the `users.apiKeys[]` rows, so without this a surviving key would find no persona and
+          // `resolveOrCreateAnima` would mint it a fresh, empty soul. A key minted here is keyed
+          // by the account's own animaId, so the denylist that revokes its sessions revokes it too.
+          if (denylist && (await denylist.has(acct.accountId))) return null
           const animaId = await resolveOrCreateAnima(personae, animae, 'api', acct.accountId)
           // The B2B gate, and only for B2B keys. A stored `contractVersion` that is not a string
           // is passed on as `undefined`, which every real gate refuses — same fail-closed reading

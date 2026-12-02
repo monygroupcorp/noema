@@ -209,6 +209,21 @@ test('a revoked personal key stops authenticating on its next request', async ()
   await assert.rejects(resolver.resolve({ apiKey }))
 })
 
+test('an erased account\'s personal key stops authenticating, and mints no fresh anima', async () => {
+  const personae = fakePersonae()
+  const usersCol = new FakeUsersCollection()
+  const { apiKey } = await mintPersonalApiKey({ personae, usersCol }, 'anima-alice')
+  const erased = new Set(['anima-alice'])
+  const animae: AcceptorDeps['animae'] = { async create() { throw new Error('must not mint a new anima') } }
+  const resolver = new IdentityResolver(makeCredentialAcceptors({
+    personae,
+    animae,
+    verifyApiKeyToAccountId: (k: string) => verifyApiKeyToAccountId(usersCol, k),
+    denylist: { async has(id: string) { return erased.has(id) } } as never,
+  }))
+  await assert.rejects(resolver.resolve({ apiKey }))
+})
+
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
