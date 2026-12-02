@@ -101,6 +101,7 @@ import { collectioArchiveSource } from './crystal/collectioArchiveSource.js'
 import { ModelPublishAdapter, huggingFaceRegistry, civitaiRegistry } from './crystal/ModelPublishAdapter.js'
 import { MintAdapter, MarketplaceAdapter } from './crystal/MintAdapter.js'
 import { HuggingFaceUploader, HfHttpTransport } from './crystal/HfUploader.js'
+import { CURRENT_HF_ORG } from './crystal/intellaSourceRepair.js'
 import type { PublicationAdapter } from './crystal/PublicationAdapter.js'
 import { SimpleCursorum } from './crystal/SimpleCursorum.js'
 import { ActumCompletor } from './execution/ActumCompletor.js'
@@ -390,7 +391,7 @@ export interface ContainerConfig {
   /** Collection name for Muse sessions — default 'museSessions' */
   museSessionsCollection?: string
   editionesCollection?: string
-  /** Our HuggingFace org for `custody:'ours'` model publishes (default 'ms2stationthis'). */
+  /** Our HuggingFace org for `custody:'ours'` model publishes (default `CURRENT_HF_ORG`, 'noema-art'). */
   huggingFaceOrg?: string
   /** HF_TOKEN — present → the HF registry gets a real LFS uploader; absent → projection-only. */
   huggingFaceToken?: string
@@ -747,7 +748,7 @@ export function createContainer(mongo: MongoClient, config: ContainerConfig): Ri
     : undefined
   const publicationAdapters: PublicationAdapter[] = [
     new FeedAdapter(),
-    new ModelPublishAdapter(huggingFaceRegistry(config.huggingFaceOrg ?? 'ms2stationthis', hfUploader)),
+    new ModelPublishAdapter(huggingFaceRegistry(config.huggingFaceOrg ?? CURRENT_HF_ORG, hfUploader)),
     new ModelPublishAdapter(civitaiRegistry()),
     new MintAdapter(),
     new MarketplaceAdapter({ base: config.marketplaceBaseUrl ?? 'https://noema.art/market' }),

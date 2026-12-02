@@ -17,7 +17,8 @@
 // that uses them (`scripts/migrations/2026_08_repair_intella_source_uri.ts`)
 // stays a thin shell around proven-correct choices.
 //
-// Nothing imports this at runtime; it exists for the migration and its tests.
+// `CURRENT_HF_ORG` is also the live default for new publishes (`container.ts`); the rest
+// of this file's repair logic exists only for the migration and its tests.
 
 /** The org name that was renamed away. Stale URIs are exactly those under it. */
 export const STALE_HF_ORG = 'ms2stationthis'
