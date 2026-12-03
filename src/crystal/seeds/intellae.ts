@@ -909,6 +909,44 @@ export const INTELLA_QWEN_IMAGE_2_1_VAE: Intella = {
   natum: new Date('2026-11-29'),
 }
 
+// CHEESEWORLD (noema-art) — rank-32 LoRA on Qwen-Image-2.1: animals in yakuza-style suits with a
+// meme aesthetic, trained on 66 hand-curated images via ai-toolkit. Qwen-Image's own text
+// rendering survives the LoRA. Hosted on our HF org; sha256 verified against the published
+// weights file on 2026-12-01. License follows the base: Qwen Research License — the listing
+// carries the exact attribution the model card states (see `description`).
+export const INTELLA_CHEESEWORLD_QWENIMAGE: Intella = {
+  id: 'intella.cheeseworld-qwenimage',
+  nomen: 'CHEESEWORLD · Qwen-Image-2.1 LoRA',
+  license: 'qwen-research',
+  commercialUse: 'no',             // fail-closed, same posture as the base — pending Alibaba's grant
+  genus: 'lora',
+  architectura: 'lora',
+  familia: 'qwen-image-2-1',
+  baseIntellaId: 'intella.qwen-image-2-1-unet',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/noema-art/cheeseworld-qwenimage/resolve/main/cheeseworld-qwenimage.safetensors',
+      format: 'safetensors',
+      sha256: '4ccb3fc9fc3dc695479c1a59f45d2467de2a8ef7cc6e430193532d5305efe09c',
+      meta: { repo: 'noema-art/cheeseworld-qwenimage', branch: 'main', filename: 'cheeseworld-qwenimage.safetensors' },
+    },
+  ],
+  dest: 'loras/cheeseworld-qwenimage.safetensors',
+  slug: 'cheeseworld-qwenimage',
+  trigger: 'cheeseworld style',
+  defaultWeight: 1.25,
+  sizeGb: 0.159,
+  versio: '1.0.0',
+  contentHash: '4ccb3fc9fc3dc695479c1a59f45d2467de2a8ef7cc6e430193532d5305efe09c',
+  description: 'CHEESEWORLD style — animals in yakuza-style suits with a meme aesthetic, Qwen-Image’s text rendering intact. Default strength 1.25 (1.0–1.5 usable). Licence: Qwen Research License — Built with Qwen; the base model’s licence applies to use of this LoRA.',
+  tags: [{ tag: 'qwen-image-2-1', source: 'curator' }, { tag: 'lora', source: 'curator' }, { tag: 'meme', source: 'curator' }],
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-01'),
+}
+
 export const INTELLA_SHOTVL_7B: Intella = {
   id: 'intella.shotvl-7b',
   nomen: 'ShotVL 7B (cinematography)',
@@ -1565,6 +1603,7 @@ export const CANONICAL_INTELLAE: Intella[] = [
   INTELLA_QWEN_IMAGE_2_1_UNET,
   INTELLA_QWEN_IMAGE_2_1_TEXT_ENCODER,
   INTELLA_QWEN_IMAGE_2_1_VAE,
+  INTELLA_CHEESEWORLD_QWENIMAGE,
   INTELLA_SHOTVL_7B,
   INTELLA_HEARTMULA_GEN,
   INTELLA_HEARTMULA_3B,
