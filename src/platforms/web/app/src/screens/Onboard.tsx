@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Ic } from '../lib/icons';
 import { useIdentity } from '../state/identity';
 import { useSession } from '../state/session';
-import { AuthApiError, getAccounts } from '../lib/api';
+import { AuthApiError, holdsLogin } from '../lib/api';
 import { markOnboarded } from '../lib/entry';
 import { Wordmark } from '../ui/Wordmark';
 import type { Execution } from '../lib/idents';
@@ -23,6 +23,13 @@ import './onboard.css';
 // ADDITIVE MODE (`/onboard?add=1`): reached via "Add account" from the Keyring / account menu.
 // The multi-session store APPENDS a login rather than replacing, so this flag only governs copy
 // and where we land afterwards (back to /keyring, not /app).
+//
+// SIGN IN (`?signin=1`): the door opened on its sign-in form, from a "Sign in" control.
+//
+// RETURNING: a visitor whose stored session is still being restored when they land here is
+// told so and waited for, and once it is live they are sent on as if they had just signed in.
+// The door is for someone without a session; showing it to someone who has one only because
+// the restore had not finished yet is how a returning visitor ends up at a sign-up form.
 //
 // RETURN (`?next=<path>`): a visitor sent here mid-task — pressing Buy on a pack without an
 // account, say — is handed back to that exact task once the session is live, so the choice they
@@ -59,8 +66,21 @@ export function Onboard() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const addMode = params.get('add') === '1';
+  const signin = params.get('signin') === '1';
   const next = safeNext(params.get('next'));
   const dest = destinationName(next);
+  const { session, ready } = useSession();
+
+  // Decided once, when the restore settles (or at mount, if it already has): a live session then
+  // is one the visitor came back holding, so the door steps aside. Later changes are this page's
+  // own sign-ins, which IdentityDoor already sends on.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!ready || settled.current) return;
+    settled.current = true;
+    if (session && !addMode) { markOnboarded(); navigate(next ?? '/app', { replace: true }); }
+  }, [ready, session, addMode, next, navigate]);
+  const restoring = !ready && !addMode && holdsLogin();
 
   // Anon entry (Door B): the anon commitment path is a session with no account, so there's
   // nothing to set beyond the execution mode — funding derives from the (absent) session.
@@ -91,9 +111,12 @@ export function Onboard() {
         )}
       </header>
 
+      {restoring ? (
+        <p className="auth-sub" role="status">Signing you back in…</p>
+      ) : (
       <div className="auth-doors">
         {/* Door A — bring an identity (real account) */}
-        <IdentityDoor addMode={addMode} next={next} />
+        <IdentityDoor addMode={addMode} signin={signin} next={next} />
 
         {/* Door B — stay anonymous (slate / dashed hemisphere) */}
         <section className="door anon">
@@ -107,6 +130,7 @@ export function Onboard() {
           <div className="door-knows"><span className="hemi dashed sm" aria-hidden="true" /> noema knows: <b>nothing*</b></div>
         </section>
       </div>
+      )}
 
       <footer className="auth-foot">your door sets who you are to us — every run executes on our compute</footer>
     </div>
@@ -153,15 +177,16 @@ export function PasswordField({ value, onChange, placeholder, autoComplete, disa
 
 // Door A. The form is the door — there is no button that only reveals it. A visitor arriving at
 // the front door has no account yet, so they land on CREATE; someone adding a second login to a
-// keyring they already hold lands on SIGN IN. Either way the other is one click away.
-function IdentityDoor({ addMode, next }: { addMode: boolean; next: string | null }) {
+// keyring they already hold, or who pressed "Sign in", lands on SIGN IN. Either way the other is
+// one click away, and a create that names an existing account signs into it instead.
+function IdentityDoor({ addMode, signin, next }: { addMode: boolean; signin: boolean; next: string | null }) {
   const { login, register, signUpWithWallet, recoverWithWallet, recoverWithTelegram } = useSession();
   const navigate = useNavigate();
   // Which form opens. Read the held logins straight from the client store rather than from
   // session context: on a cold load of this page the provider has not hydrated yet, and a
   // returning visitor would be offered "create an account" for one they already have.
   const [mode, setMode] = useState<'signin' | 'register'>(
-    addMode || getAccounts().accounts.length > 0 ? 'signin' : 'register',
+    addMode || signin || holdsLogin() ? 'signin' : 'register',
   );
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -218,9 +243,22 @@ function IdentityDoor({ addMode, next }: { addMode: boolean; next: string | null
     setBusy(true);
     try { await register(username.trim(), password); done(); }   // register logs you straight in
     catch (e) {
-      if (e instanceof AuthApiError && e.code === 'conflict.registration') setErr('That username is taken — try another, or sign in.');
+      if (e instanceof AuthApiError && e.code === 'conflict.registration') await signInInstead();
       else setErr(e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }
+  }
+
+  // The username already has an account. Someone typing their own name and password into the
+  // create form is a returning visitor on the wrong tab, so the same submit signs them in. When
+  // the password does not match, it is either theirs mistyped or someone else's name: the
+  // sign-in form, with what they typed kept, serves the first and says enough for the second.
+  async function signInInstead() {
+    try { await login(username.trim(), password); done(); }
+    catch (e) {
+      setMode('signin');
+      if (e instanceof AuthApiError && e.code === 'auth.invalid') setErr('That username already has an account. If it’s yours, the password didn’t match — try again. If not, create an account with another name.');
+      else setErr(e instanceof Error ? e.message : String(e));
+    }
   }
 
   // Switching between the two forms keeps what has been typed: the username and password a

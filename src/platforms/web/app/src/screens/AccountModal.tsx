@@ -40,9 +40,20 @@ export function AccountModal({ open, onClose, onSuccess }: { open: boolean; onCl
     setBusy(true);
     try { await register(username.trim(), password); done(); }
     catch (e) {
-      if (e instanceof AuthApiError && e.code === 'conflict.registration') setErr('That username is taken — try another, or sign in.');
+      if (e instanceof AuthApiError && e.code === 'conflict.registration') await signInInstead();
       else setErr(e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }
+  }
+
+  // The username already has an account: a returning caller on the wrong tab. Same rule as the
+  // door (Onboard.tsx) — sign them in on this submit, else open sign-in with what they typed.
+  async function signInInstead() {
+    try { await login(username.trim(), password); done(); }
+    catch (e) {
+      setMode('signin');
+      if (e instanceof AuthApiError && e.code === 'auth.invalid') setErr('That username already has an account. If it’s yours, the password didn’t match — try again. If not, create an account with another name.');
+      else setErr(e instanceof Error ? e.message : String(e));
+    }
   }
 
   async function onSignin(e: FormEvent) {
