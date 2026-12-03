@@ -36,6 +36,14 @@
 //        - and hard-asserts the resulting persona's `activeAnimaId` equals the
 //          intended `animaId` before writing the key, refusing (throwing) rather
 //          than minting a key that would authenticate as a different account.
+//   4. `mintPersonalApiKey` / `listPersonalApiKeys` / `revokePersonalApiKey` —
+//      the consumer path: any signed-in account mints a key for ITSELF, with no
+//      partner record, contract or billing account. The key resolves to the same
+//      anima the same way a partner key does (shared `bindApiPersona`), and a run
+//      made with it spends the holder's own credit balance, exactly as a run from
+//      the app does. It is never metered for B2B invoicing — `apiAcceptors.ts`
+//      leaves the key prefix off a personal key's resolved credential, which is
+//      what the meter keys on.
 // =============================================================================
 
 import { randomBytes, createHash } from 'node:crypto'
@@ -85,6 +93,12 @@ export interface ApiKeyEntry {
    *  the version stamped here, so revising the agreement retires the keys issued under the old
    *  one — section 5 of the agreement, enforced rather than promised. */
   contractVersion?: string
+  /** The holder's own tag for a personal key ("my laptop agent") — shown back in their key list,
+   *  never used for lookup. Personal keys only. */
+  label?: string
+  /** ISO timestamp the key was minted. Written on personal keys, so a holder can tell two keys
+   *  apart; absent on keys minted before this field existed. */
+  natum?: string
 }
 
 /** The shape `verifyApiKeyToAccountId` resolves to — matches `ApiKeyAccount` in
@@ -214,6 +228,23 @@ export async function assertMintable(deps: MintPartnerApiKeyDeps, animaId: strin
   }
 }
 
+/** Link the `'api'` persona keyed by `animaId` to that same anima, and refuse if it already
+ *  points anywhere else. Every key minted here goes through it, so a key always authenticates as
+ *  the account that minted it. */
+async function bindApiPersona(
+  personae: Pick<PersonaStore, 'findOrCreate'>,
+  animaId: string,
+  caller: string,
+): Promise<void> {
+  const persona = await personae.findOrCreate('api', animaId, { animaId })
+  if (persona.activeAnimaId !== animaId) {
+    throw new Error(
+      `${caller}: 'api' persona for externusId ${animaId} resolved to anima ${persona.activeAnimaId}, ` +
+      `not ${animaId} — refusing to mint a key that would authenticate as the wrong account`,
+    )
+  }
+}
+
 /** The `name` tag every partner-minted key carries — lets `rotatePartnerApiKey` deactivate
  *  ONLY keys this flow issued, never a key the same account holder minted some other way
  *  (e.g. `mint-staging-key.ts` for their own testing). */
@@ -239,13 +270,7 @@ export const PARTNER_KEY_NAME = 'partner'
  */
 export async function mintPartnerApiKey(deps: MintPartnerApiKeyDeps, animaId: string): Promise<string> {
   await assertMintable(deps, animaId)
-  const persona = await deps.personae.findOrCreate('api', animaId, { animaId })
-  if (persona.activeAnimaId !== animaId) {
-    throw new Error(
-      `mintPartnerApiKey: 'api' persona for externusId ${animaId} resolved to anima ${persona.activeAnimaId}, ` +
-      `not ${animaId} — refusing to mint a key that would authenticate as the wrong account`,
-    )
-  }
+  await bindApiPersona(deps.personae, animaId, 'mintPartnerApiKey')
   const { apiKey, keyPrefix, keyHash } = generateApiKeyMaterial()
   await appendApiKeyRecord(deps.usersCol, animaId, {
     keyPrefix,
@@ -276,4 +301,113 @@ export async function rotatePartnerApiKey(deps: MintPartnerApiKeyDeps, animaId: 
     { arrayFilters: [{ 'elem.name': PARTNER_KEY_NAME, 'elem.status': 'active' }] },
   )
   return mintPartnerApiKey(deps, animaId)
+}
+
+// ---------------------------------------------------------------------------
+// 4. Personal keys — self-serve, for the account's own use, on its own credits
+// ---------------------------------------------------------------------------
+
+export interface PersonalApiKeyDeps {
+  personae: Pick<PersonaStore, 'findOrCreate'>
+  usersCol: ApiKeyUsersCollection
+}
+
+/** The `name` tag every personal key carries — what keeps the partner gate, the B2B meter and
+ *  partner rotation off it, and what `listPersonalApiKeys`/`revokePersonalApiKey` select on. */
+export const PERSONAL_KEY_NAME = 'personal'
+
+/** How many personal keys one account may hold live at once. Enough for a key per machine or
+ *  agent; few enough that a script looping on mint stops quickly. */
+export const MAX_ACTIVE_PERSONAL_KEYS = 10
+
+/** Longest label a holder may put on a key. */
+export const MAX_PERSONAL_KEY_LABEL = 64
+
+/** One personal key as its holder sees it in their list. The secret is never part of it. */
+export interface PersonalApiKeySummary {
+  keyPrefix: string
+  status: 'active' | 'inactive'
+  label?: string
+  natum?: string
+}
+
+/** Thrown when a personal mint is refused for a reason the caller can fix. */
+export class PersonalKeyRefused extends Error {
+  constructor(readonly reason: 'too_many_keys' | 'label_too_long', message: string) {
+    super(message)
+    this.name = 'PersonalKeyRefused'
+  }
+}
+
+/** Every personal key on `animaId`, newest first, live and revoked alike. */
+export async function listPersonalApiKeys(
+  usersCol: ApiKeyUsersCollection,
+  animaId: string,
+): Promise<PersonalApiKeySummary[]> {
+  const user = await usersCol.findOne({ _id: animaId as unknown as object })
+  return (user?.apiKeys ?? [])
+    .filter(k => k.name === PERSONAL_KEY_NAME)
+    .map(k => ({
+      keyPrefix: k.keyPrefix,
+      status: k.status,
+      ...(k.label !== undefined ? { label: k.label } : {}),
+      ...(k.natum !== undefined ? { natum: k.natum } : {}),
+    }))
+    .reverse()
+}
+
+/**
+ * Mint a personal key for `animaId`, the signed-in caller's own account. No partner, contract or
+ * billing check: the key spends the account's own credits through the same ledger every other run
+ * from this account uses, under the consumer terms the account already accepted. Returns the raw
+ * key, which is never stored and never retrievable again.
+ */
+export async function mintPersonalApiKey(
+  deps: PersonalApiKeyDeps,
+  animaId: string,
+  opts: { label?: string; now?: Date } = {},
+): Promise<{ apiKey: string; key: PersonalApiKeySummary }> {
+  const label = opts.label?.trim() || undefined
+  if (label !== undefined && label.length > MAX_PERSONAL_KEY_LABEL) {
+    throw new PersonalKeyRefused('label_too_long', `A key label is at most ${MAX_PERSONAL_KEY_LABEL} characters`)
+  }
+  const live = (await listPersonalApiKeys(deps.usersCol, animaId)).filter(k => k.status === 'active')
+  if (live.length >= MAX_ACTIVE_PERSONAL_KEYS) {
+    throw new PersonalKeyRefused(
+      'too_many_keys',
+      `This account already holds ${MAX_ACTIVE_PERSONAL_KEYS} live keys — revoke one before minting another`,
+    )
+  }
+  await bindApiPersona(deps.personae, animaId, 'mintPersonalApiKey')
+  const { apiKey, keyPrefix, keyHash } = generateApiKeyMaterial()
+  const natum = (opts.now ?? new Date()).toISOString()
+  await appendApiKeyRecord(deps.usersCol, animaId, {
+    keyPrefix,
+    keyHash,
+    status: 'active',
+    name: PERSONAL_KEY_NAME,
+    natum,
+    ...(label !== undefined ? { label } : {}),
+  })
+  return { apiKey, key: { keyPrefix, status: 'active', natum, ...(label !== undefined ? { label } : {}) } }
+}
+
+/**
+ * Revoke one of `animaId`'s personal keys by its prefix. Returns whether a live key was found and
+ * revoked. Only ever touches a `PERSONAL_KEY_NAME` entry on the caller's own account, so a prefix
+ * cannot reach a partner key or another account's key.
+ */
+export async function revokePersonalApiKey(
+  usersCol: ApiKeyUsersCollection,
+  animaId: string,
+  keyPrefix: string,
+): Promise<boolean> {
+  const live = (await listPersonalApiKeys(usersCol, animaId)).some(k => k.keyPrefix === keyPrefix && k.status === 'active')
+  if (!live) return false
+  await usersCol.updateOne(
+    { _id: animaId as unknown as object },
+    { $set: { 'apiKeys.$[elem].status': 'inactive' } },
+    { arrayFilters: [{ 'elem.name': PERSONAL_KEY_NAME, 'elem.keyPrefix': keyPrefix, 'elem.status': 'active' }] },
+  )
+  return true
 }

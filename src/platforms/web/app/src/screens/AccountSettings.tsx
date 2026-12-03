@@ -255,6 +255,11 @@ export function AccountSettings() {
               <Row k="Saved logins" v={savedLogins ? <>{savedLogins} in this browser</> : <Link className="accent" to="/onboard?add=1">none yet — add one ▸</Link>} />
               <div className="ac-note mono">switch between saved logins or add one — each keeps its own projects, history and settings.</div>
             </SectionCard>
+            <SectionCard to="/account/apikeys" ico="key-round" name="API keys">
+              <Row k="For" v={<>your own scripts &amp; agents · <span className="mono">x-api-key</span></>} />
+              <Row k="Spends" v={<>your credits, same as runs here</>} />
+              <div className="ac-note mono">mint a key, copy it once, revoke it any time.</div>
+            </SectionCard>
           </div>
         </div></div>
       </AppShell>
@@ -280,7 +285,7 @@ export function AccountSettings() {
             })}
           </aside>
           <div className="settings-pane">
-            <SectionPane section={active} studios={me?.studios ?? null} initialAvailability={availPref} />
+            <SectionPane section={active} studios={me?.studios ?? null} initialAvailability={availPref} anon={anon} />
           </div>
         </div>
       </div></div>

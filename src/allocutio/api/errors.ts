@@ -175,6 +175,18 @@ export const Errors = {
     new ApiError('not_found.partner_request', 'No partner request found for this account', 404, { expected: true }),
   /** No `Partner` record for the caller's animaId, OR one exists but is `status: 'revoked'` —
    *  both look identical from the caller's side: "you don't have partner access". */
+  /** Personal-key management was attempted with an API key (or with no account at all). Keys are
+   *  minted and revoked from a signed-in session only, so a leaked key cannot mint its own
+   *  replacements or revoke the holder's other keys. */
+  personalKeyNeedsSession: () =>
+    new ApiError('auth.forbidden', 'API keys are managed from a signed-in session, not with an API key', 403),
+  /** The account already holds the most live personal keys it may. 409: the caller fixes it by
+   *  revoking one. */
+  conflictTooManyApiKeys: (max: number) =>
+    new ApiError('conflict.too_many_api_keys', `This account already holds ${max} live API keys — revoke one before minting another`, 409, { details: { max } }),
+  /** No live personal key with this prefix on the caller's account. A foreign key and a missing
+   *  one are the same answer. */
+  notFoundApiKey: (prefix: string) => new ApiError('not_found.api_key', `No live API key '${prefix}' on this account`, 404),
   notFoundPartner: () => new ApiError('not_found.partner', 'No partner record found for this account', 404, { expected: true }),
   /** The caller is an approved partner but has not signed the CURRENT API Customer Agreement, so
    *  no key can be issued. 422 — the request is well-formed and a precondition is unmet, which is
