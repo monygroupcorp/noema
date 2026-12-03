@@ -1,0 +1,33 @@
+{
+  "templateId": "qwen-image-2-1",
+  "version": "1",
+  "displayName": "Qwen-Image-2.1 — text to image",
+  "seedInputKey": "input_seed",
+  "loraCapable": false,
+  "upstream": {"template": "image_qwen_image_2_1_t2i", "note": "the official template also wires an optional Qwen3.5-9B prompt-enhancer LLM behind a 'refine_prompt' switch that defaults off; this graph omits that branch and encodes the prompt directly, same simplification moss-image-v1 makes."},
+  "inputTemplate": {
+    "1": { "class_type": "UNETLoader",            "inputs": { "unet_name": "qwen_image_2.1_int8_convrot.safetensors", "weight_dtype": "default" } },
+    "2": { "class_type": "CLIPLoader",            "inputs": { "clip_name": "qwen3vl_8b_int8_convrot.safetensors", "type": "qwen_image", "device": "default" } },
+    "3": { "class_type": "VAELoader",             "inputs": { "vae_name": "qwen_image_2.1_vae_bf16.safetensors" } },
+    "4": { "class_type": "QwenImage21Cache",      "inputs": { "model": ["1", 0], "device": "auto", "dtype": "default" } },
+    "5": { "class_type": "TextEncodeQwenImage21", "inputs": { "clip": ["2", 0], "prompt": "PLACEHOLDER", "negative_prompt": "", "resolution": 1024 } },
+    "6": { "class_type": "EmptyLatentImage",      "inputs": { "width": 1024, "height": 1024, "batch_size": 1 } },
+    "7": { "class_type": "KSampler",              "inputs": { "model": ["4", 0], "positive": ["5", 0], "negative": ["5", 1], "latent_image": ["6", 0], "seed": 88888888, "steps": 25, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 1 } },
+    "8": { "class_type": "VAEDecode",             "inputs": { "samples": ["7", 0], "vae": ["3", 0] } },
+    "9": { "class_type": "SaveImage",             "inputs": { "images": ["8", 0], "filename_prefix": "qwen_image_2_1" } }
+  },
+  "slotMap": {
+    "/7/inputs/seed":   "input_seed",
+    "/7/inputs/steps":  "steps",
+    "/5/inputs/prompt": "prompt",
+    "/5/inputs/negative_prompt": "negative_prompt",
+    "/6/inputs/width":  "width",
+    "/6/inputs/height": "height"
+  },
+  "requiredModels": [
+    { "role": "unet", "id": "intella.qwen-image-2-1-unet",   "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors", "dest": "diffusion_models/qwen_image_2.1_int8_convrot.safetensors" },
+    { "role": "clip", "id": "intella.qwen3vl-8b-qwen-image", "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors", "dest": "text_encoders/qwen3vl_8b_int8_convrot.safetensors" },
+    { "role": "vae",  "id": "intella.qwen-image-2-1-vae",    "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", "dest": "vae/qwen_image_2.1_vae_bf16.safetensors" }
+  ],
+  "platformHints": { "vramGb": 24 }
+}

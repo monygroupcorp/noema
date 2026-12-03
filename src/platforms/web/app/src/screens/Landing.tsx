@@ -1,7 +1,8 @@
 import { type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Ic } from '../lib/icons';
-import { entryPath } from '../lib/entry';
+import { entryPath, signInPath } from '../lib/entry';
+import { useSession } from '../state/session';
 import { LandingWordmark } from './LandingWordmark';
 import { PlateDeck } from './PlateDeck';
 import { ScrollStage } from './ScrollStage';
@@ -139,6 +140,11 @@ export function Landing({
 }: LandingProps = {}) {
   const display = face;
   const mode = scroll;
+  // A returning visitor who is signed out has nothing on this page that says "you have an account
+  // here" — only Open app and Get started, both of which can open on account creation. Sign in
+  // sits beside Open app as a second ghost control, so the hero's accent button stays the one
+  // primary action (DESIGN.md D-42). Someone already signed in has no use for it.
+  const { session } = useSession();
 
   // How far the reader scrolls, in viewport heights, while a run is locked.
   const deckHold = (n: number) => (n - 1) * 0.45;
@@ -177,6 +183,7 @@ export function Landing({
             <Link to="/pricing">Pricing</Link>
           </span>
           <span className="right">
+            {!session && <Link className="btn-ghost" to={signInPath()}>Sign in</Link>}
             <Link className="btn-ghost" to={entryPath()}>Open app</Link>
           </span>
         </nav>

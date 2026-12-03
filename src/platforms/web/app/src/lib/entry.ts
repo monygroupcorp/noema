@@ -6,7 +6,7 @@
 // visitor on a browser whose flag was cleared still holds a login, and sending them back through
 // the door to sign in to a session they already have is a step that decides nothing.
 
-import { getAccounts } from './api';
+import { holdsLogin } from './api';
 
 const ONBOARDED_KEY = 'noema-onboarded';
 
@@ -31,9 +31,21 @@ export const clearOnboarded = (): void => {
 export const doorPath = (next?: string | null): string =>
   next ? `/onboard?next=${encodeURIComponent(next)}` : '/onboard';
 
+/**
+ * The door opened on its sign-in form rather than on account creation: what a "Sign in" control
+ * leads to. Someone who says they are signing in has an account, and landing them on a form that
+ * makes a new one is a step backwards they have to notice and undo.
+ */
+export const signInPath = (next?: string | null): string => {
+  const q = new URLSearchParams({ signin: '1' });
+  if (next) q.set('next', next);
+  return `/onboard?${q.toString()}`;
+};
+
 /** Where "Open app" should land: the app for anyone who has been through the door or holds a
- *  login, else the door itself. */
+ *  login (restored yet or not), else the door itself. The door also forwards a visitor whose
+ *  session finishes restoring after they arrive, so a link rendered before that is still safe. */
 export const entryPath = (): string => {
   if (isOnboarded()) return '/app';
-  try { return getAccounts().accounts.length > 0 ? '/app' : '/onboard'; } catch { return '/onboard'; }
+  try { return holdsLogin() ? '/app' : '/onboard'; } catch { return '/onboard'; }
 };

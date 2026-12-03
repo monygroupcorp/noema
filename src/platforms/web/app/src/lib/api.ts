@@ -24,6 +24,7 @@ export {
   getActivePurse,
   setPendingToken,
   getAccounts,
+  holdsLogin,
   getSession,
   upsertAccount,
   setActiveAnimaId,
