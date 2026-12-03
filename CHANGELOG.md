@@ -1,5 +1,32 @@
 # Changelog
 
+## [5.40.0](https://github.com/monygroupcorp/noema/compare/v5.39.0...v5.40.0) (2026-12-03)
+
+
+### Features
+
+* **api:** any signed-in account can mint, list and revoke personal API keys ([cc58f54](https://github.com/monygroupcorp/noema/commit/cc58f541540d9a97cad66adf47f6a5f0f2f1166c))
+* **api:** any signed-in account can mint, list and revoke personal API keys ([01bd50d](https://github.com/monygroupcorp/noema/commit/01bd50d0172e858cfe227e005f202ca8bb42c767))
+* **crystal:** list the CHEESEWORLD Qwen-Image-2.1 LoRA ([decff8f](https://github.com/monygroupcorp/noema/commit/decff8fb63172cc16a2f8044402b61d342ca83db))
+* **crystal:** Qwen-Image-2.1 t2i and instruction-edit flows ([6994e81](https://github.com/monygroupcorp/noema/commit/6994e81b4b6b2e4d59390c3d1fd87a34c12ab886))
+* **crystal:** Qwen-Image-2.1 t2i and instruction-edit flows ([14d0e2f](https://github.com/monygroupcorp/noema/commit/14d0e2f115cf6f5d0d377b1248e010cec6dcaef2))
+* **datasets:** sign and accept video and audio uploads, byte-capped ([2ebebd9](https://github.com/monygroupcorp/noema/commit/2ebebd9b6f4b663c6dd51837da0f61fe0dd92407))
+* **web:** a visible Sign in on the landing page and the signed-out app bar ([54ebba7](https://github.com/monygroupcorp/noema/commit/54ebba781bc6e8932f10e2f3e6300fa9b83d0e98))
+* **web:** mint, copy and revoke personal API keys from account settings ([bdd5682](https://github.com/monygroupcorp/noema/commit/bdd568270d98f243c910b9eacfd6b56fa5eda1e2))
+
+
+### Bug Fixes
+
+* **api:** an erased account's API keys stop authenticating ([74a0aaa](https://github.com/monygroupcorp/noema/commit/74a0aaa098c0fd61edbdf3d58845ea04cb387b1b))
+* **datasets:** sign and accept video and audio uploads, byte-capped ([d52556b](https://github.com/monygroupcorp/noema/commit/d52556bc0e60fc55ce7e6de73de35c88cb59c0a5))
+* **training:** drop a bare actum id from the cuDNN spike's own comment ([8d61084](https://github.com/monygroupcorp/noema/commit/8d6108438e2d4b2c03e851b1d1ee3305df7fd766))
+* **training:** point the cuDNN spike's log tail at the file the pod actually writes ([1b023fc](https://github.com/monygroupcorp/noema/commit/1b023fc42ffa48ec2de075bdd04687d69ab5c985))
+* **web:** a returning visitor is signed back in, not sent to the sign-up form ([66abc33](https://github.com/monygroupcorp/noema/commit/66abc3343b4e19ecf303a4afedebd7c4c42ccf42))
+* **web:** every upload picker offers only the image types storage signs, and names what it refuses ([7886c28](https://github.com/monygroupcorp/noema/commit/7886c28e82e4953d3a8a8885eddb768dcbe95704))
+* **web:** stop offering video, audio and 3d files the create modal can never upload ([1d2d59a](https://github.com/monygroupcorp/noema/commit/1d2d59a21ba3fa60cb67c15226b2314cf79c5c39))
+* **web:** the add-images panel offers and accepts only what storage signs ([9b66dff](https://github.com/monygroupcorp/noema/commit/9b66dff196a3292cd4bdb0af728ffc7c03c5a42c))
+* **web:** the profile image slots offer only what storage signs, and a failed create names its files ([c940729](https://github.com/monygroupcorp/noema/commit/c940729fbec65ebe6bb4db7fbada0e20577a6fb3))
+
 ## [5.39.0](https://github.com/monygroupcorp/noema/compare/v5.38.1...v5.39.0) (2026-11-24)
 
 
