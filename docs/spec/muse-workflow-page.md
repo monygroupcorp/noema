@@ -82,7 +82,9 @@ rendered, because the server, not the client, is what actually prices and charge
 
 ## Clause 3 — built and live, a run shown end to end
 
-Built: yes, on `main`, today — `Muse.tsx` (3,382 lines) plus its session store
+Built: yes, on `main`, today — `Muse.tsx` (2,375 lines, since the noema-244 split into
+sub-components and hooks under `src/platforms/web/app/src/screens/muse/` and
+`src/platforms/web/app/src/lib/muse/`) plus its session store
 (`src/crystal/MongoMuseSession.ts`, `src/types/museSession.ts`), its routes
 (`src/allocutio/api/apiRouter.ts:1720-1875`, mounted under `/v1/data/muse/`), and ~3,750 lines
 of supporting `lib/muse` logic, all covered by the hermetic suite
