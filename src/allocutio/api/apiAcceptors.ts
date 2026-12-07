@@ -20,7 +20,7 @@ import type { IssuerStore } from '../../types/issuer.js'
 import type { ErasedDenylistStore } from '../../types/erasure.js'
 import type { CredentialAcceptors, ApiKeyIdentity } from './IdentityResolver.js'
 import { AgentJwtVerifier, type JwksFetch } from './AgentJwtVerifier.js'
-import { PARTNER_KEY_NAME } from '../../crystal/apiKeys.js'
+import { PARTNER_KEY_NAME, PERSONAL_KEY_NAME } from '../../crystal/apiKeys.js'
 
 /**
  * One verified `users.apiKeys[]` record, as the injected key lookup hands it over.
@@ -205,6 +205,11 @@ export function makeCredentialAcceptors(deps: AcceptorDeps): CredentialAcceptors
           // costs no persona lookup and mints no anima on a key that will not be admitted.
           const ceiling = parseKeyImpetusCeiling(acct.maxImpetusPerRun)
           if (ceiling === null) return null
+          // An erased account's keys die with it. Erasure deletes the account's personae but not
+          // the `users.apiKeys[]` rows, so without this a surviving key would find no persona and
+          // `resolveOrCreateAnima` would mint it a fresh, empty soul. A key minted here is keyed
+          // by the account's own animaId, so the denylist that revokes its sessions revokes it too.
+          if (denylist && (await denylist.has(acct.accountId))) return null
           const animaId = await resolveOrCreateAnima(personae, animae, 'api', acct.accountId)
           // The B2B gate, and only for B2B keys. A stored `contractVersion` that is not a string
           // is passed on as `undefined`, which every real gate refuses — same fail-closed reading
@@ -213,10 +218,15 @@ export function makeCredentialAcceptors(deps: AcceptorDeps): CredentialAcceptors
             const version = typeof acct.contractVersion === 'string' ? acct.contractVersion : undefined
             if (!(await partnerKeyAdmitted(animaId, version))) return null
           }
+          // A personal key is the account itself, calling from outside the app: its runs spend
+          // the account's own credits and nothing more. The key prefix is what the B2B meter (and
+          // the partner-only refusals) key on, so leaving it off keeps a personal key's calls out
+          // of partner invoicing entirely — it is metered the way the app is, by the ledger.
+          const metered = acct.keyPrefix !== undefined && acct.keyName !== PERSONAL_KEY_NAME
           return {
             animaId,
             ...(ceiling !== undefined ? { maxImpetusPerRun: ceiling } : {}),
-            ...(acct.keyPrefix !== undefined ? { keyPrefix: acct.keyPrefix } : {}),
+            ...(metered ? { keyPrefix: acct.keyPrefix } : {}),
           }
         }
       : undefined,

@@ -72,6 +72,57 @@ export function rejectedFilesNote(rejected: readonly File[]): string | null {
   return `${n} file${n === 1 ? '' : 's'} can’t upload here — only PNG, JPEG, WebP or HEIC: ${rejected.map((f) => f.name).join(', ')}`;
 }
 
+/** Storage also signs one video type (video/mp4) and one audio type (audio/mpeg) — storageRouter's
+ *  ALLOWED_CONTENT_TYPES, each capped in bytes there (MAX_BYTES). Duplicated here for the same
+ *  reason UPLOADABLE_IMAGE_TYPES is: the picker needs to know before it ever asks the server. */
+const UPLOADABLE_VIDEO_TYPES = new Set(['video/mp4']);
+const UPLOADABLE_VIDEO_EXT_RE = /\.mp4$/i;
+export const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+export const UPLOADABLE_VIDEO_ACCEPT = 'video/mp4';
+
+export function isUploadableVideoFile(file: File): boolean {
+  if (file.type) return UPLOADABLE_VIDEO_TYPES.has(file.type);
+  return UPLOADABLE_VIDEO_EXT_RE.test(file.name);
+}
+
+const UPLOADABLE_AUDIO_TYPES = new Set(['audio/mpeg']);
+const UPLOADABLE_AUDIO_EXT_RE = /\.mp3$/i;
+export const AUDIO_MAX_BYTES = 50 * 1024 * 1024;
+export const UPLOADABLE_AUDIO_ACCEPT = 'audio/mpeg';
+
+export function isUploadableAudioFile(file: File): boolean {
+  if (file.type) return UPLOADABLE_AUDIO_TYPES.has(file.type);
+  return UPLOADABLE_AUDIO_EXT_RE.test(file.name);
+}
+
+/**
+ * Partitions a file list for the video/audio picker: wrong type and over-cap are both
+ * rejections, but a 400MB MP4 is not "not an MP4" — each file keeps its own reason, named by
+ * `mediaRejectionNote` below.
+ */
+export function partitionUploadableMedia(
+  files: readonly File[],
+  isType: (file: File) => boolean,
+  maxBytes: number,
+): { ok: File[]; rejected: Array<{ file: File; reason: string }> } {
+  const ok: File[] = [];
+  const rejected: Array<{ file: File; reason: string }> = [];
+  for (const f of files) {
+    if (!isType(f)) { rejected.push({ file: f, reason: 'wrong type' }); continue; }
+    if (f.size > maxBytes) { rejected.push({ file: f, reason: `over the ${Math.round(maxBytes / (1024 * 1024))}MB cap` }); continue; }
+    ok.push(f);
+  }
+  return { ok, rejected };
+}
+
+/** The words the video/audio picker shows for what `partitionUploadableMedia` rejected — each
+ *  file named, with ITS OWN reason — or null when nothing was rejected. */
+export function mediaRejectionNote(rejected: ReadonlyArray<{ file: File; reason: string }>): string | null {
+  if (rejected.length === 0) return null;
+  const n = rejected.length;
+  return `${n} file${n === 1 ? '' : 's'} can’t upload here: ${rejected.map((r) => `${r.file.name} (${r.reason})`).join(', ')}`;
+}
+
 /**
  * Image files pasted onto the page. A paste carries `kind: 'file'` items beside (or instead of)
  * any text — a screenshot tool or a copy from another app puts the image there, not on the

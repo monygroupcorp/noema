@@ -613,6 +613,84 @@ export const ESSENTIA_MOSS_IMAGE: Essentia = {
   mutatum: new Date('2026-11-21'),
 }
 
+// Qwen-Image-2.1 — TEXT TO IMAGE. The official Comfy-Org template also wires an optional
+// Qwen3.5-9B prompt-enhancer LLM behind a `refine_prompt` switch that defaults off; this graph
+// omits that branch and encodes `prompt` directly, same simplification ESSENTIA_MOSS_IMAGE makes
+// (a speed tradeoff, not a correctness one). License: Qwen Research — non-commercial until a
+// grant lands (see INTELLA_QWEN_IMAGE_2_1_UNET's header + modelLicense.ts); that gates
+// commercial-catalog promotion of third-party imports, not running this first-party flow — same
+// posture already in effect for ESSENTIA_KONTEXTEDIT (FLUX.1 Kontext, also NC-licensed and
+// canonical). categoria 'image'.
+export const ESSENTIA_QWEN_IMAGE_2_1: Essentia = {
+  id: 'qwen-image-2-1',
+  nomen: 'Qwen-Image-2.1 — text to image',
+  descriptio: 'Qwen-Image-2.1 text-to-image (familia \'qwen-image-2-1\') — a 7B DiT with native 2K output and strong bilingual text rendering. Pick it for in-image text/signage or long-prompt adherence; use qwen-image-2-1-edit for instruction edits.',
+  genus: 'atomicus',
+  versio: '1.0.0',
+  contentHash: '',
+  ministerium: 'runpod',
+  canonica: true,
+  categoria: 'image',
+
+  fundamentumId: 'qwen-image-2-1-comfyui',
+  fundamentumVersio: '1.0.0',
+
+  aditus: {
+    prompt:          { type: 'text',  required: true,  description: 'Text prompt for image generation — describe the scene, including any in-image text verbatim in quotes.' },
+    negative_prompt: { type: 'text',  required: false, default: '', description: 'What to avoid in the generated image — unused while cfg is 1, the official default.' },
+    width:           { type: 'int',   required: false, default: 1024, description: 'Output width in pixels (multiples of 32)' },
+    height:          { type: 'int',   required: false, default: 1024, description: 'Output height in pixels (multiples of 32)' },
+    steps:           { type: 'int',   required: false, default: 25,   description: 'Sampling steps' },
+    input_seed:      { type: 'int',   required: false,               description: 'Random seed — omit to shuffle' },
+  },
+  exitus: { image: { type: 'image', description: 'Generated image' } },
+
+  workflowTemplate: 'qwen-image-2-1',
+  workflowTemplateVersion: '1',
+  seedInputKey: 'input_seed',
+  defaultGenFlags: { batchSize: 1, seedStrategy: 'shuffle', seedPlaceholder: 88888888, privateMode: false, vramGb: 24 },
+
+  natum: new Date('2026-11-29'),
+  mutatum: new Date('2026-11-29'),
+}
+
+// Qwen-Image-2.1 — INSTRUCTION EDIT. Same substrate as ESSENTIA_QWEN_IMAGE_2_1. v1 supports a
+// single reference image, same single-image aditus every other edit Essentia here uses
+// (kontextedit, kleinedit, kleinedit4b, moss-image-edit); the official template's up-to-10
+// reference images and optional prompt-enhancer LLM are both left for a later iteration — no
+// multi-image aditus convention exists yet to extend. categoria 'image'.
+export const ESSENTIA_QWEN_IMAGE_2_1_EDIT: Essentia = {
+  id: 'qwen-image-2-1-edit',
+  nomen: 'Qwen-Image-2.1 — instruction edit',
+  descriptio: 'Qwen-Image-2.1 instruction edit (familia \'qwen-image-2-1\') — describe the change you want and it is applied to the reference image. Pick it for a 7B-DiT local edit with native 2K output; use qwen-image-2-1 for plain text-to-image.',
+  genus: 'atomicus',
+  versio: '1.0.0',
+  contentHash: '',
+  ministerium: 'runpod',
+  canonica: true,
+  categoria: 'image',
+
+  fundamentumId: 'qwen-image-2-1-comfyui',
+  fundamentumVersio: '1.0.0',
+
+  aditus: {
+    prompt:          { type: 'text',  required: true,  description: 'Edit instruction — describe the change you want applied to the reference image.' },
+    image:           { type: 'image', required: true,  description: 'Reference image to edit' },
+    negative_prompt: { type: 'text',  required: false, default: '', description: 'What to avoid in the edited image — unused while cfg is 1, the official default.' },
+    steps:           { type: 'int',   required: false, default: 25,   description: 'Sampling steps' },
+    input_seed:      { type: 'int',   required: false,               description: 'Random seed — omit to shuffle' },
+  },
+  exitus: { image: { type: 'image', description: 'Edited image' } },
+
+  workflowTemplate: 'qwen-image-2-1-edit',
+  workflowTemplateVersion: '1',
+  seedInputKey: 'input_seed',
+  defaultGenFlags: { batchSize: 1, seedStrategy: 'shuffle', seedPlaceholder: 88888888, privateMode: false, vramGb: 24 },
+
+  natum: new Date('2026-11-29'),
+  mutatum: new Date('2026-11-29'),
+}
+
 // MOSS-Image — INSTRUCTION EDIT. Same substrate as ESSENTIA_MOSS_IMAGE, with the rank-64 edit
 // LoRA (comfyanonymous/ComfyUI#17296) stacked on top via `intellae` (same weight-split pattern
 // as the minimax-h3 flows — the base DiT lives on the fundament, the flow-specific adapter is
@@ -1487,6 +1565,8 @@ export const CANONICAL_ESSENTIAE: Essentia[] = [
   ESSENTIA_KLEIN,
   ESSENTIA_MOSS_IMAGE_EDIT,
   ESSENTIA_MOSS_IMAGE,
+  ESSENTIA_QWEN_IMAGE_2_1,
+  ESSENTIA_QWEN_IMAGE_2_1_EDIT,
   ESSENTIA_RMBG,
   ESSENTIA_UPSCALE,
   ESSENTIA_QWEN3_VL,

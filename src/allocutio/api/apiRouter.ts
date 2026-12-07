@@ -37,7 +37,10 @@ import type { PartnerContractStore } from '../../types/partnerContract.js'
 import type { PartnerUsageStore } from '../../types/partnerUsage.js'
 import type { PartnerInvoice, PartnerInvoiceStore } from '../../types/partnerInvoice.js'
 import type { PartnerRequest, PartnerRequestStore } from '../../types/partnerRequest.js'
-import { rotatePartnerApiKey, PartnerNotMintable, type MintPartnerApiKeyDeps } from '../../crystal/apiKeys.js'
+import {
+  rotatePartnerApiKey, PartnerNotMintable, type MintPartnerApiKeyDeps,
+  mintPersonalApiKey, listPersonalApiKeys, revokePersonalApiKey, PersonalKeyRefused, MAX_ACTIVE_PERSONAL_KEYS,
+} from '../../crystal/apiKeys.js'
 import { PARTNER_CONTRACT_VERSION, PARTNER_CONTRACT_PATH } from '../../crystal/partnerContract.js'
 
 const log = makeLogger('api:router')
@@ -352,8 +355,9 @@ export function createApiRouter(deps: {
    *  same fact as "this caller isn't a partner"). */
   partners?: PartnerStore
   /** Backs `POST /v1/me/partner/api-key` — self-serve issue/rotate, gated the same as
-   *  `GET /v1/me/partner` (must have an active Partner record first). Omitted → 503, same
-   *  reasoning as `partners` above. */
+   *  `GET /v1/me/partner` (must have an active Partner record first) — and the ungated personal
+   *  key routes under `/v1/me/api-keys`, which use only its `personae` + `usersCol`. Omitted →
+   *  503, same reasoning as `partners` above. */
   apiKeys?: MintPartnerApiKeyDeps
   /** B2B partner intake queue (types/partnerRequest.ts). Backs `GET /v1/me/partner-request`
    *  ONLY — the applicant's read of their OWN application. This router never files or decides
@@ -1291,6 +1295,60 @@ export function createApiRouter(deps: {
       }
       throw err
     }
+  }))
+
+  // ---------------------------------------------------------------------------
+  // Personal API keys — any signed-in account, its own credits, no partner contract
+  // ---------------------------------------------------------------------------
+  // A personal key is the account calling from outside the app (a script, an agent). Its runs
+  // spend the account's own credit balance through the same ledger as a run from the app, and
+  // fall under the same consumer terms; nothing here touches the partner directory, contract or
+  // invoicing. Managed from a signed-in session only — a request presenting an API key is refused
+  // even when that key is valid, so a leaked key cannot mint replacements or revoke its siblings.
+
+  /** The caller's animaId, when the caller is a signed-in account and not an API key. */
+  const sessionAnimaId = async (req: Request): Promise<string> => {
+    if (req.headers['x-api-key']) throw Errors.personalKeyNeedsSession()
+    const auctor = await auth(req)
+    if (!('animaId' in auctor)) throw Errors.personalKeyNeedsSession()
+    return auctor.animaId
+  }
+
+  // GET /v1/me/api-keys — the caller's personal keys, newest first, live and revoked. Never a
+  // secret: only the prefix, label, status and mint time.
+  router.get('/me/api-keys', wrap(async (req, res) => {
+    const animaId = await sessionAnimaId(req)
+    if (!deps.apiKeys) throw Errors.partnerDirectoryUnavailable()
+    res.status(200).json({ keys: await listPersonalApiKeys(deps.apiKeys.usersCol, animaId), max: MAX_ACTIVE_PERSONAL_KEYS })
+  }))
+
+  // POST /v1/me/api-keys { label? } — mint a personal key. The raw key is in this response and
+  // nowhere else, ever; only its hash is stored.
+  router.post('/me/api-keys', wrap(async (req, res) => {
+    const animaId = await sessionAnimaId(req)
+    if (!deps.apiKeys) throw Errors.partnerDirectoryUnavailable()
+    const rawLabel = (req.body ?? {}).label
+    if (rawLabel !== undefined && typeof rawLabel !== 'string') throw Errors.inputMalformed('label must be a string')
+    try {
+      const { apiKey, key } = await mintPersonalApiKey(deps.apiKeys, animaId, rawLabel !== undefined ? { label: rawLabel } : {})
+      res.status(200).json({ apiKey, key })
+    } catch (err) {
+      if (err instanceof PersonalKeyRefused) {
+        if (err.reason === 'too_many_keys') throw Errors.conflictTooManyApiKeys(MAX_ACTIVE_PERSONAL_KEYS)
+        throw Errors.inputMalformed(err.message)
+      }
+      throw err
+    }
+  }))
+
+  // DELETE /v1/me/api-keys/:prefix — revoke one personal key. Takes effect on the key's next
+  // request: every call looks the key up afresh, and an inactive key does not verify.
+  router.delete('/me/api-keys/:prefix', wrap(async (req, res) => {
+    const animaId = await sessionAnimaId(req)
+    if (!deps.apiKeys) throw Errors.partnerDirectoryUnavailable()
+    const prefix = String(req.params.prefix)
+    if (!(await revokePersonalApiKey(deps.apiKeys.usersCol, animaId, prefix))) throw Errors.notFoundApiKey(prefix)
+    res.status(200).json({ revoked: prefix })
   }))
 
   // ---------------------------------------------------------------------------

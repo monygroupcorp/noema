@@ -235,7 +235,64 @@ export const StatusViewSchema: JsonSchema = {
   required: ['balanceImpetus', 'balanceUsd', 'heldImpetus', 'heldUsd', 'gens', 'studios', 'joinable', 'takenAt'],
 }
 
+export const PersonalApiKeySchema: JsonSchema = {
+  type: 'object',
+  description: 'One personal API key as its holder sees it. The secret is never part of it.',
+  properties: {
+    keyPrefix: { type: 'string', description: 'The key\'s first 12 characters — names the key without holding it, and is what DELETE takes.' },
+    status: { type: 'string', enum: ['active', 'inactive'], description: 'inactive once revoked.' },
+    label: { type: 'string', description: 'The holder\'s own tag for the key, when one was given.' },
+    natum: { type: 'string', format: 'date-time', description: 'When the key was minted.' },
+  },
+  required: ['keyPrefix', 'status'],
+}
+
+export const PersonalApiKeysSchema: JsonSchema = {
+  type: 'object',
+  properties: {
+    keys: { type: 'array', items: PersonalApiKeySchema, description: 'Every personal key on the account, newest first, live and revoked.' },
+    max: { type: 'number', description: 'How many live personal keys one account may hold.' },
+  },
+  required: ['keys', 'max'],
+}
+
 export const meStatusActivityRoutes: RouteSpec[] = [
+    {
+      method: 'GET',
+      path: '/me/api-keys',
+      summary: "List the signed-in account's personal API keys, newest first. A personal key acts as the account that minted it: runs it starts spend that account's own credits, under the consumer terms. Managed from a signed-in session only — 403 auth.forbidden when the request presents an API key or no account.",
+      auth: true,
+      response: PersonalApiKeysSchema,
+    },
+    {
+      method: 'POST',
+      path: '/me/api-keys',
+      summary: "Mint a personal API key for the signed-in account. No partner record, agreement or billing account is needed. The raw key is returned in this response only and is never retrievable again. 409 conflict.too_many_api_keys past the live-key cap; 400 input.malformed for a label over 64 characters; 403 auth.forbidden when the request presents an API key or no account.",
+      auth: true,
+      request: {
+        type: 'object',
+        properties: { label: { type: 'string', description: 'Optional tag for the key, at most 64 characters.' } },
+      },
+      response: {
+        type: 'object',
+        properties: {
+          apiKey: { type: 'string', description: 'The raw key (ms2_…). Send it as the x-api-key header. Shown once.' },
+          key: PersonalApiKeySchema,
+        },
+        required: ['apiKey', 'key'],
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/me/api-keys/:prefix',
+      summary: "Revoke one of the signed-in account's personal API keys by its prefix. It stops authenticating on its next request. 404 not_found.api_key when no live personal key with that prefix is on the account.",
+      auth: true,
+      response: {
+        type: 'object',
+        properties: { revoked: { type: 'string', description: 'The prefix of the key revoked.' } },
+        required: ['revoked'],
+      },
+    },
     {
       method: 'GET',
       path: '/me/partner',

@@ -98,6 +98,16 @@ function writeStore(s: SessionStore) {
 
 export function getAccounts(): SessionStore { return readStore(); }
 
+// Whether this browser holds a login, restored or not. The provider restores asynchronously, and
+// until it has, the store alone can look empty: a pre-multi-account token is still under its old
+// key, or has been taken from it and is mid-refresh as the pending token. Anything that routes a
+// visitor at first paint asks this rather than the store, so a returning visitor is not taken
+// for a new one while their session is still on its way back.
+export function holdsLogin(): boolean {
+  if (readStore().accounts.length > 0 || pendingToken) return true;
+  try { return !!localStorage.getItem(LEGACY_TOKEN_KEY); } catch { return false; }
+}
+
 // The active account's token — what every /v1 call carries. pendingToken covers
 // the brief window before a fresh/switched session lands in the store.
 export function getSession(): string | null {

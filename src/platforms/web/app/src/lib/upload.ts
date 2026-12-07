@@ -36,7 +36,7 @@ async function toUploadableFile(file: File): Promise<File> {
 /** Upload one file through the signed-PUT path and return its permanent public URL. */
 export async function uploadAsset(file: File): Promise<string> {
   const toSend = await toUploadableFile(file);
-  const { signedUrl, permanentUrl } = await api.signUpload({ filename: toSend.name, contentType: toSend.type });
+  const { signedUrl, permanentUrl } = await api.signUpload({ filename: toSend.name, contentType: toSend.type, size: toSend.size });
   const put = await fetch(signedUrl, { method: 'PUT', headers: { 'content-type': toSend.type }, body: toSend });
   if (!put.ok) throw new Error(`upload failed (${put.status})`);
   return permanentUrl;

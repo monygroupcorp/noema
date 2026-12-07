@@ -2061,6 +2061,157 @@ Rebind a canon verb (make, chat) to a specific flow for the authenticated caller
 }
 ```
 
+### GET /v1/me/api-keys
+
+List the signed-in account's personal API keys, newest first. A personal key acts as the account that minted it: runs it starts spend that account's own credits, under the consumer terms. Managed from a signed-in session only — 403 auth.forbidden when the request presents an API key or no account.
+
+- **Auth:** required
+
+**Response (200):**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One personal API key as its holder sees it. The secret is never part of it.",
+        "properties": {
+          "keyPrefix": {
+            "type": "string",
+            "description": "The key's first 12 characters — names the key without holding it, and is what DELETE takes."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "description": "inactive once revoked."
+          },
+          "label": {
+            "type": "string",
+            "description": "The holder's own tag for the key, when one was given."
+          },
+          "natum": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the key was minted."
+          }
+        },
+        "required": [
+          "keyPrefix",
+          "status"
+        ]
+      },
+      "description": "Every personal key on the account, newest first, live and revoked."
+    },
+    "max": {
+      "type": "number",
+      "description": "How many live personal keys one account may hold."
+    }
+  },
+  "required": [
+    "keys",
+    "max"
+  ]
+}
+```
+
+### POST /v1/me/api-keys
+
+Mint a personal API key for the signed-in account. No partner record, agreement or billing account is needed. The raw key is returned in this response only and is never retrievable again. 409 conflict.too_many_api_keys past the live-key cap; 400 input.malformed for a label over 64 characters; 403 auth.forbidden when the request presents an API key or no account.
+
+- **Auth:** required
+
+**Request body:**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string",
+      "description": "Optional tag for the key, at most 64 characters."
+    }
+  }
+}
+```
+
+**Response (200):**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "apiKey": {
+      "type": "string",
+      "description": "The raw key (ms2_…). Send it as the x-api-key header. Shown once."
+    },
+    "key": {
+      "type": "object",
+      "description": "One personal API key as its holder sees it. The secret is never part of it.",
+      "properties": {
+        "keyPrefix": {
+          "type": "string",
+          "description": "The key's first 12 characters — names the key without holding it, and is what DELETE takes."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "inactive"
+          ],
+          "description": "inactive once revoked."
+        },
+        "label": {
+          "type": "string",
+          "description": "The holder's own tag for the key, when one was given."
+        },
+        "natum": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the key was minted."
+        }
+      },
+      "required": [
+        "keyPrefix",
+        "status"
+      ]
+    }
+  },
+  "required": [
+    "apiKey",
+    "key"
+  ]
+}
+```
+
+### DELETE /v1/me/api-keys/:prefix
+
+Revoke one of the signed-in account's personal API keys by its prefix. It stops authenticating on its next request. 404 not_found.api_key when no live personal key with that prefix is on the account.
+
+- **Auth:** required
+
+**Response (200):**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "revoked": {
+      "type": "string",
+      "description": "The prefix of the key revoked."
+    }
+  },
+  "required": [
+    "revoked"
+  ]
+}
+```
+
 ### GET /v1/me/partner
 
 Return the authenticated caller's B2B partner record — an ordinary Anima a platform admin has approved. 404 not_found.partner when the caller has no partner record, or has one but it was revoked (indistinguishable from the caller's side). 503 internal.unavailable when this deployment has no partner directory wired.
@@ -15426,6 +15577,7 @@ Every failed request returns the uniform envelope `{ error: { code, message, ret
 | `not_found.dataset` | 404 | no |
 | `not_found.partner_request` | 404 | no |
 | `not_found.partner_invoice` | 404 | no |
+| `not_found.api_key` | 404 | no |
 | `not_found.querela` | 404 | no |
 | `input.model_not_resolved` | 422 | no |
 | `economy.insufficient_signa` | 402 | no |
@@ -15436,6 +15588,7 @@ Every failed request returns the uniform envelope `{ error: { code, message, ret
 | `conflict.muse_session` | 409 | yes |
 | `conflict.already_decided` | 409 | no |
 | `conflict.invoice_not_open` | 409 | no |
+| `conflict.too_many_api_keys` | 409 | no |
 | `conflict.period_already_billed` | 409 | no |
 | `partner.contract_unsigned` | 422 | no |
 | `partner.billing_required` | 422 | no |
