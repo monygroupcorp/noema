@@ -328,6 +328,15 @@ test('the training modus declares the caption opt-out its remote cursor reads', 
   assert.equal(porta.type, 'bool')
 })
 
+test('the training modus declares the dataset-publish opt-out its finalizer reads', () => {
+  const porta = MODUS_AITOOLKIT_TRAINING.aditus.publishDataset
+  assert.ok(porta, 'publishDataset must be a declared port')
+  assert.equal(porta.required, false)
+  // `trainingFinalizer` reads `aditus.publishDataset !== false`: absent means on, so no default.
+  assert.equal(porta.default, undefined)
+  assert.equal(porta.type, 'bool')
+})
+
 test('the chat modi declare the conversation-history port their shared cursor reads', () => {
   // All three reach the one `ApiCursor.runChat`, which gates on `Array.isArray(aditus.messages)`
   // and otherwise builds a single turn from `prompt`. `ExecuteFlow.enter` routes on the same key.
