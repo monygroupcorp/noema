@@ -1,0 +1,32 @@
+{
+  "templateId": "ming-image-layer",
+  "version": "1",
+  "displayName": "Ming-Image 0.2 Design-Layer — decompose",
+  "seedInputKey": "input_seed",
+  "loraCapable": false,
+  "upstream": {"template": null, "note": "the pinned catalogue has Ming-Image 0.2 Design templates (image_ming_image_01_design_t2i, image_ming_image_01_design_image_edit) but none for Design-Layer decomposition specifically; its sibling image_qwen_image_layered is a different model (Qwen-Image-Layered). This graph is hand-authored from the model's HuggingFace card and ComfyUI's TextEncodeMingImageEdit docs, not adapted from an official template — see the fundament's comment in seeds/fundamenta.ts for the specific unverified node names."},
+  "inputTemplate": {
+    "76": { "class_type": "LoadImage",             "inputs": { "image": "PLACEHOLDER" } },
+    "99": { "class_type": "GetImageSize",          "inputs": { "image": ["76", 0] } },
+    "1":  { "class_type": "UNETLoader",            "inputs": { "unet_name": "ming_image_0.2_design_layer_int8_convrot.safetensors", "weight_dtype": "default" } },
+    "2":  { "class_type": "CLIPLoader",            "inputs": { "clip_name": "ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors", "type": "ming_image", "device": "default" } },
+    "3":  { "class_type": "VAELoader",             "inputs": { "vae_name": "ming_image_vae_bf16.safetensors" } },
+    "12": { "class_type": "TextEncodeMingImageEdit", "inputs": { "clip": ["2", 0], "prompt": "PLACEHOLDER", "vae": ["3", 0], "images": ["76", 0] } },
+    "6":  { "class_type": "EmptyMingImageLatent",  "inputs": { "width": ["99", 0], "height": ["99", 1], "batch_size": 1 } },
+    "7":  { "class_type": "KSampler",              "inputs": { "model": ["1", 0], "positive": ["12", 0], "negative": ["12", 0], "latent_image": ["6", 0], "seed": 88888888, "steps": 12, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 1 } },
+    "8":  { "class_type": "VAEDecode",             "inputs": { "samples": ["7", 0], "vae": ["3", 0] } },
+    "9":  { "class_type": "SaveImage",             "inputs": { "images": ["8", 0], "filename_prefix": "ming_image_layer" } }
+  },
+  "slotMap": {
+    "/76/inputs/image": "image",
+    "/12/inputs/prompt": "prompt",
+    "/7/inputs/seed":   "input_seed",
+    "/7/inputs/steps":  "steps"
+  },
+  "requiredModels": [
+    { "role": "unet", "id": "intella.ming-image-0-2-design-layer-unet",  "url": "https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors",  "dest": "diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors" },
+    { "role": "clip", "id": "intella.ming-image-0-2-layer-text-encoder", "url": "https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors", "dest": "text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors" },
+    { "role": "vae",  "id": "intella.ming-image-0-2-layer-vae",          "url": "https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/vae/ming_image_vae_bf16.safetensors", "dest": "vae/ming_image_vae_bf16.safetensors" }
+  ],
+  "platformHints": { "vramGb": 48, "expectedSteps": 12 }
+}
