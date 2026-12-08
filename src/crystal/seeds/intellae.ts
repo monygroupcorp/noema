@@ -793,6 +793,84 @@ export const INTELLA_MOSS_IMAGE_VAE: Intella = {
 // comfyanonymous/ComfyUI#17296). The origin repo (chinoll/Moss-Image-Edit) declares no license
 // of its own — fail-closed pending clearance (ADR-0012), same posture as MOSS-Music/ShotVL
 // below. This does not block running the edit flow; it blocks commercial-catalog promotion.
+// Ming-Image 0.2 Design-Layer (inclusionAI, MIT) — a 6B DiT that decomposes a flat design image
+// into separate editable RGBA layers (general decomposition, character-rigging parts, or
+// bounding-box-guided object extraction — all driven by the prompt, no mode-specific port).
+// int8_convrot is the Comfy-Org quantized default (~26GB weights total across unet+clip+vae vs
+// ~49GB for bf16) — picked for cost, same choice this file already makes for MOSS-Image.
+export const INTELLA_MING_IMAGE_LAYER_UNET: Intella = {
+  id: 'intella.ming-image-0-2-design-layer-unet',
+  nomen: 'Ming-Image 0.2 Design-Layer 6B (int8)',
+  license: 'mit',
+  commercialUse: 'yes',
+  genus: 'model',
+  architectura: 'dit',
+  familia: 'ming-image-layer',
+  parametri: 6_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Ming-Image', branch: 'main', filename: 'diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors',
+  sizeGb: 6.18,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-07'),
+}
+
+export const INTELLA_MING_IMAGE_LAYER_TEXT_ENCODER: Intella = {
+  id: 'intella.ming-image-0-2-layer-text-encoder',
+  nomen: 'Ling-mini 2.0 (Ming-Image 0.2 Design-Layer text encoder, int8)',
+  license: 'mit',                  // ships inside Comfy-Org/Ming-Image (MIT, same repo as the unet)
+  commercialUse: 'yes',
+  genus: 'embedding',
+  architectura: 'transformer',
+  parametri: 0,                    // Ling-mini 2.0 param count not stated on the model card
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Ming-Image', branch: 'main', filename: 'text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors',
+  sizeGb: 19.5,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-07'),
+}
+
+export const INTELLA_MING_IMAGE_LAYER_VAE: Intella = {
+  id: 'intella.ming-image-0-2-layer-vae',
+  nomen: 'Ming-Image VAE (0.2 Design-Layer)',
+  license: 'mit',
+  commercialUse: 'yes',
+  genus: 'embedding',
+  architectura: 'vae',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/vae/ming_image_vae_bf16.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Ming-Image', branch: 'main', filename: 'vae/ming_image_vae_bf16.safetensors' },
+    },
+  ],
+  dest: 'vae/ming_image_vae_bf16.safetensors',
+  sizeGb: 0.254,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-07'),
+}
+
 export const INTELLA_MOSS_IMAGE_EDIT_LORA: Intella = {
   id: 'intella.moss-image-edit-lora',
   nomen: 'MOSS-Image Edit LoRA (rank 64)',
@@ -1600,6 +1678,9 @@ export const CANONICAL_INTELLAE: Intella[] = [
   INTELLA_MOSS_IMAGE_TEXT_ENCODER,
   INTELLA_MOSS_IMAGE_VAE,
   INTELLA_MOSS_IMAGE_EDIT_LORA,
+  INTELLA_MING_IMAGE_LAYER_UNET,
+  INTELLA_MING_IMAGE_LAYER_TEXT_ENCODER,
+  INTELLA_MING_IMAGE_LAYER_VAE,
   INTELLA_QWEN_IMAGE_2_1_UNET,
   INTELLA_QWEN_IMAGE_2_1_TEXT_ENCODER,
   INTELLA_QWEN_IMAGE_2_1_VAE,

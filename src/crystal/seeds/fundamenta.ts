@@ -290,6 +290,53 @@ export const FUNDAMENTUM_MOSS_IMAGE_COMFYUI: Fundamentum = {
 }
 
 /**
+ * Ming-Image 0.2 Design-Layer · ComfyUI — the 6B Ming-Image DiT stack (inclusionAI/Ant Group,
+ * MIT), its own text encoder (Ling-mini 2.0) + dedicated VAE, all int8-quantized (Comfy-Org
+ * defaults). Decomposes a flat design image into separate RGBA layers — one flow, three prompt-
+ * driven modes (general decomposition / character-rigging parts / bbox-guided object extraction).
+ *
+ * `comfyRef` IS LOAD-BEARING, same caveat as every other ComfyUI fundament here: Ming-Image's
+ * `TextEncodeMingImageEdit` conditioning node only exists in ComfyUI core from
+ * comfyanonymous/ComfyUI#16482 (merged, with a detection follow-up in #16514) onward — present in
+ * v0.37.3, reverted in v0.37.4, and stable again from v0.38.0. v0.46.0 (already pinned above for
+ * Qwen-Image-2.1 and MOSS-Image) postdates that, so it is reused here rather than pinning a new ref.
+ *
+ * vramGb is set well above the ~26GB the three weight files occupy (6.18+19.5+0.254) because
+ * activation memory for this flow scales with the REQUESTED LAYER COUNT (the model returns one
+ * composite + N layers in a single batched sample) — a high layer count on a 1024px image can
+ * push well past what the raw weights alone suggest.
+ *
+ * UNVERIFIED on a real pod, more so than its siblings: this fundament (and its workflow template,
+ * ming-image-layer-v1.json) was authored from the model's HuggingFace card + ComfyUI's published
+ * docs, not from an existing example workflow — nobody has opened this graph in ComfyUI. The
+ * loader node names (UNETLoader/CLIPLoader/VAELoader), the CLIPLoader `type` string
+ * ('ming_image'), and the empty-latent node (`EmptyMingImageLatent`, modeled by analogy with
+ * EmptyFlux2LatentImage on the sibling DiT fundaments above) are the specific unknowns — confirm
+ * each against ComfyUI v0.46.0's actual node registry (or the bundled Ming-Image template, if
+ * ComfyUI ships one) before a staging run (AGENTS.md: real gen correctness is a staging concern,
+ * never claimed from a hermetic run).
+ */
+export const FUNDAMENTUM_MING_IMAGE_LAYER_COMFYUI: Fundamentum = {
+  id: 'ming-image-0-2-design-layer-comfyui',
+  nomen: 'Ming-Image 0.2 Design-Layer · ComfyUI',
+  versio: '1.0.0',
+  contentHash: '',
+  imageId: 'runpod/pytorch',
+  imageVersion: '2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04',
+  runtime: 'ComfyUI',
+  comfyRef: 'v0.46.0',
+  intellae: [
+    { id: 'intella.ming-image-0-2-design-layer-unet', role: 'unet' },
+    { id: 'intella.ming-image-0-2-layer-text-encoder', role: 'clip' },
+    { id: 'intella.ming-image-0-2-layer-vae',          role: 'vae' },
+  ],
+  vramGb: 48,
+  canonica: true,
+  natum: new Date('2026-12-07'),
+  mutatum: new Date('2026-12-07'),
+}
+
+/**
  * Qwen-Image-2.1 · ComfyUI — the 7B Qwen-Image-2.1 DiT stack (Alibaba, Qwen Research License):
  * diffusion model + its own Qwen3-VL-8B text encoder + a dedicated VAE, shared between the t2i
  * and edit flows.
@@ -668,6 +715,7 @@ export const CANONICAL_FUNDAMENTA: Fundamentum[] = [
   FUNDAMENTUM_ZIMAGE_TURBO_COMFYUI,
   FUNDAMENTUM_KREA2_TURBO_COMFYUI,
   FUNDAMENTUM_MOSS_IMAGE_COMFYUI,
+  FUNDAMENTUM_MING_IMAGE_LAYER_COMFYUI,
   FUNDAMENTUM_QWEN_IMAGE_2_1_COMFYUI,
   FUNDAMENTUM_COMFYUI_BASE,
   FUNDAMENTUM_UPSCALE_COMFYUI,

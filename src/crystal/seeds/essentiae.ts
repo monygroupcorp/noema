@@ -734,6 +734,47 @@ export const ESSENTIA_MOSS_IMAGE_EDIT: Essentia = {
   mutatum: new Date('2026-11-21'),
 }
 
+// Ming-Image 0.2 Design-Layer — decompose. One flow, three prompt-driven modes (per the model's own
+// card): general layer decomposition, character-rigging part separation, and bounding-box-guided
+// object extraction — the instruction (including requested layer count) lives entirely in `prompt`,
+// so no mode-specific port. Returns one composite + N layers in a single batch; `projectExitus`
+// already fans extra output URLs from one run into `image`, `image2`, `image3`, … under the single
+// declared `image` exitus key (src/execution/projectExitus.ts) — no new exitus shape needed. Because
+// `prompt` is required, this classifies as `effect` (i2i, prompt-driven), not `enhance` — see
+// verbResolver.ts rule 2; `enhance` is reserved for the no-text-port case (rmbg, upscale).
+// UNVERIFIED on a real pod — see the fundament's own comment in seeds/fundamenta.ts for the specific
+// node-name unknowns in workflowTemplate 'ming-image-layer'. categoria 'image'.
+export const ESSENTIA_MING_IMAGE_LAYER: Essentia = {
+  id: 'ming-image-layer',
+  nomen: 'Ming-Image 0.2 Design-Layer — decompose',
+  descriptio: 'Decompose a flat image into separate editable RGBA layers (design layers, rigging-ready character parts, or a bbox-guided object cutout — say which in the prompt). Pick it to pull a flattened image back apart; use rmbg for a plain background cutout.',
+  genus: 'atomicus',
+  versio: '1.0.0',
+  contentHash: '',
+  ministerium: 'runpod',
+  canonica: true,
+  categoria: 'image',
+
+  fundamentumId: 'ming-image-0-2-design-layer-comfyui',
+  fundamentumVersio: '1.0.0',
+
+  aditus: {
+    image:      { type: 'image', required: true,  description: 'Flat image to decompose into layers' },
+    prompt:     { type: 'text',  required: true,   description: 'Decomposition instruction — e.g. "decompose into 4 layers", "separate character parts for rigging", or a bounding-box spec to extract one object. Drives layer count and mode.' },
+    steps:      { type: 'int',   required: false, default: 12, description: 'Sampling steps' },
+    input_seed: { type: 'int',   required: false,              description: 'Random seed — omit to shuffle' },
+  },
+  exitus: { image: { type: 'image', description: 'Decomposed layers on transparency (RGBA) — first file is the full composite, the rest are the individual layers in the order the model returned them' } },
+
+  workflowTemplate: 'ming-image-layer',
+  workflowTemplateVersion: '1',
+  seedInputKey: 'input_seed',
+  defaultGenFlags: { batchSize: 1, seedStrategy: 'shuffle', seedPlaceholder: 88888888, privateMode: false, vramGb: 48 },
+
+  natum: new Date('2026-12-07'),
+  mutatum: new Date('2026-12-07'),
+}
+
 // Background removal — i2i (enhance). InspyrenetRembg pack (self-downloads its ckpt) on the weightless
 // comfyui-base substrate. The `image` aditus rides the i2i primitive into a LoadImage feeding the rembg
 // node; output is the cut-out (transparent PNG). categoria 'image'.
@@ -1565,6 +1606,7 @@ export const CANONICAL_ESSENTIAE: Essentia[] = [
   ESSENTIA_KLEIN,
   ESSENTIA_MOSS_IMAGE_EDIT,
   ESSENTIA_MOSS_IMAGE,
+  ESSENTIA_MING_IMAGE_LAYER,
   ESSENTIA_QWEN_IMAGE_2_1,
   ESSENTIA_QWEN_IMAGE_2_1_EDIT,
   ESSENTIA_RMBG,
