@@ -165,6 +165,19 @@ test('renderModelCard: qwen-image-2 familia derives the Qwen Research License, n
   assert.doesNotMatch(card, /license: apache-2\.0/)
 })
 
+test('renderModelCard: qwen-image-2 samples at guidance_scale 1 (no CFG), not the 4.0 every other base uses', () => {
+  const card = renderModelCard({ ...MODEL, familia: 'qwen-image-2', trainingSteps: 2000 })
+  assert.match(card, /guidance_scale=1,/)
+  assert.match(card, /\| 0\.8–1\.0 \| 1 \| 25 \| 1024×1024 \|/)
+  assert.doesNotMatch(card, /guidance_scale=4\.0/)
+})
+
+test('renderModelCard: a non-qwen base still samples at guidance_scale 4.0', () => {
+  const card = renderModelCard({ ...MODEL, familia: 'flux2-klein' })
+  assert.match(card, /guidance_scale=4\.0,/)
+  assert.match(card, /\| 0\.8–1\.0 \| 4\.0 \| 25 \| 1024×1024 \|/)
+})
+
 test('renderModelCard: unknown familia falls back to FLUX.1 [dev] facts', () => {
   const card = renderModelCard({ ...MODEL, familia: undefined })
   assert.match(card, /base_model: black-forest-labs\/FLUX\.1-dev/)

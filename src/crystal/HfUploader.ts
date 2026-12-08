@@ -91,6 +91,10 @@ interface BaseFacts {
   lr: string
   /** Multi-res bucket list, as a display string. */
   resolution: string
+  /** `guidance_scale` to sample at — must match the base's own ai-toolkit preset
+   *  (`sampleGuidanceScale` in aitkConfig.ts), not a one-size-fits-all CFG default: a
+   *  no-CFG/guidance-distilled base samples at 1, not 4. */
+  guidance: string
 }
 
 // NOEMA brand banner, hosted in the org's noema-brand repo. Referenced at the top of
@@ -104,7 +108,7 @@ const KLEIN_4B: BaseFacts = {
   pipelineClass: 'Flux2Pipeline',
   license: 'apache-2.0',
   tags: ['text-to-image', 'lora', 'diffusers', 'flux2', 'klein', 'flowmatch', 'noema'],
-  rank: 32, lr: '1e-4', resolution: '512, 768, 1024',
+  rank: 32, lr: '1e-4', resolution: '512, 768, 1024', guidance: '4.0',
 }
 
 const FLUX1_DEV: BaseFacts = {
@@ -114,7 +118,7 @@ const FLUX1_DEV: BaseFacts = {
   pipelineClass: 'FluxPipeline',
   license: 'wtfpl',
   tags: ['text-to-image', 'lora', 'diffusers', 'flux', 'flowmatch', 'noema'],
-  rank: 32, lr: '1e-4', resolution: '512, 768, 1024',
+  rank: 32, lr: '1e-4', resolution: '512, 768, 1024', guidance: '4.0',
 }
 
 // Krea 2 (12.9B). Train on RAW, run the LoRA on Turbo (8-step). Custom community license:
@@ -130,7 +134,7 @@ const KREA2: BaseFacts = {
   licenseLink: 'https://www.krea.ai/krea-2-licensing',
   attribution: 'This is a modified derivative of [Krea 2](https://huggingface.co/krea/Krea-2-Raw), trained on Krea 2 RAW and intended for use on Krea 2 Turbo. Not an official Krea product nor endorsed by Krea. Use is governed by the [Krea 2 Community License](https://www.krea.ai/krea-2-licensing) — commercial use permitted for entities under $1M USD annual revenue; above that, obtain an enterprise license from Krea.',
   tags: ['text-to-image', 'lora', 'diffusers', 'krea2', 'krea', 'noema'],
-  rank: 32, lr: '1e-4', resolution: '512, 768, 1024',
+  rank: 32, lr: '1e-4', resolution: '512, 768, 1024', guidance: '4.0',
 }
 
 // Z-Image (Alibaba Tongyi, 6B S3-DiT, Apache-2.0 — clean license, no attribution constraints).
@@ -142,7 +146,7 @@ const ZIMAGE: BaseFacts = {
   pipelineClass: 'DiffusionPipeline',
   license: 'apache-2.0',
   tags: ['text-to-image', 'lora', 'diffusers', 'z-image', 'zimage', 'noema'],
-  rank: 32, lr: '1e-4', resolution: '512, 768, 1024',
+  rank: 32, lr: '1e-4', resolution: '512, 768, 1024', guidance: '4.0',
 }
 
 // Qwen-Image-2.1 (Alibaba, 7B single-stream DiT + Qwen3-VL-8B text encoder + RGBA VAE). UNLIKE
@@ -160,7 +164,9 @@ const QWEN_IMAGE_2: BaseFacts = {
   licenseLink: 'https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE',
   attribution: 'This LoRA is a derivative of [Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1), which Alibaba licenses under the **Qwen Research License** — research and evaluation use only. Commercial use of this LoRA (or of Qwen-Image-2.1 itself) requires a separate commercial license from Alibaba; see the license link above. Not an official Qwen product nor endorsed by Alibaba.',
   tags: ['text-to-image', 'lora', 'diffusers', 'qwen-image', 'qwen', 'noema'],
-  rank: 32, lr: '1e-4', resolution: '512, 768, 1024',
+  // Sampled WITHOUT CFG (ai-toolkit's own preset: sampleGuidanceScale 1, see aitkConfig.ts) —
+  // this base is distilled to run at guidance_scale 1, not the 4.0 default every other base here uses.
+  rank: 32, lr: '1e-4', resolution: '512, 768, 1024', guidance: '1',
 }
 
 /** Map an Intella `familia` to its card facts. Unknown familiae fall back to FLUX.1 [dev]. */
@@ -254,13 +260,13 @@ export function renderModelCard(model: ModelView, repoId?: string): string {
     `    "${facts.inferenceRepo}", torch_dtype=torch.bfloat16`,
     ').to("cuda")',
     `pipe.load_lora_weights("${repo}")`,
-    `image = pipe("${trigger ? `${trigger}, ` : ''}a character portrait", guidance_scale=4.0, num_inference_steps=25).images[0]`,
+    `image = pipe("${trigger ? `${trigger}, ` : ''}a character portrait", guidance_scale=${facts.guidance}, num_inference_steps=25).images[0]`,
     'image.save("out.png")',
     '```', '',
     '## Recommended Settings', '',
     '| LoRA strength | Guidance | Steps | Resolution |',
     '|---|---|---|---|',
-    '| 0.8–1.0 | 4.0 | 25 | 1024×1024 |', '',
+    `| 0.8–1.0 | ${facts.guidance} | 25 | 1024×1024 |`, '',
     '## Training Details', '',
     `- **Base:** ${facts.baseRepo}`,
     `- **Steps:** ${model.trainingSteps ?? 'n/a'} · **Network:** LoRA rank ${facts.rank} / alpha ${facts.rank}`,
