@@ -313,14 +313,17 @@ export const FUNDAMENTUM_MOSS_IMAGE_COMFYUI: Fundamentum = {
  * first authored was rejected outright — `EmptyMingImageLatent` does not exist (there is no
  * Ming-Image-specific empty-latent node at all; the template now uses the generic
  * `EmptyLatentImage`) and the image input on `TextEncodeMingImageEdit` needed the `image_1` wiring
- * its sibling *ImageEdit nodes use, not a bare `images` link. With both fixed the graph passes full
- * prompt validation. The CLIPLoader `type` string ('ming_image') is still unconfirmed — it isn't in
- * the loader's advertised type list but validation doesn't reject it either, so it's untested rather
- * than known-wrong. None of this is a real sampling run: the three weight files are genuine
- * (sizes match HuggingFace) but aren't present on any reachable ComfyUI install, and this model's
- * own 48GB vramGb exceeds any single card this has been checked against — a real pixel-in/pixel-out
- * confirmation needs a pod sized for that, a staging concern per AGENTS.md, never claimed from a
- * hermetic run.
+ * its sibling *ImageEdit nodes use, not a bare `images` link. The CLIPLoader `type` was also wrong:
+ * `'ming_image'` isn't in this node's type enum on this ComfyUI build (confirmed both from
+ * `/object_info` and from a live submission once the file-name errors were cleared); the official
+ * `image_ming_image_01_design_image_edit.json` template (Comfy-Org/workflow_templates) loads this
+ * same text encoder with type `'qwen_image'`, and that value validates clean against the same live
+ * install. With the empty-latent swap, the `image_1` wiring, and the `type` fix, the graph passes
+ * full prompt validation — confirmed again live on 2026-12-08. None of this is a real sampling run:
+ * the three weight files are genuine (sizes match HuggingFace) but aren't present on any reachable
+ * ComfyUI install, and this model's own 48GB vramGb exceeds any single card this has been checked
+ * against — a real pixel-in/pixel-out confirmation needs a pod sized for that, a staging concern
+ * per AGENTS.md, never claimed from a hermetic run.
  */
 export const FUNDAMENTUM_MING_IMAGE_LAYER_COMFYUI: Fundamentum = {
   id: 'ming-image-0-2-design-layer-comfyui',
