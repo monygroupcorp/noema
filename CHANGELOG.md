@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.41.0](https://github.com/monygroupcorp/noema/compare/v5.40.0...v5.41.0) (2026-12-08)
+
+
+### Features
+
+* **crystal:** add Ming-Image 0.2 Design-Layer substrate and decompose flow ([70fab47](https://github.com/monygroupcorp/noema/commit/70fab47835849a33d57a0f60f99f2f24773d42d8))
+
 ## [5.40.0](https://github.com/monygroupcorp/noema/compare/v5.39.0...v5.40.0) (2026-12-03)
 
 
