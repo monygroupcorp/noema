@@ -6,8 +6,8 @@
 // =============================================================================
 //
 // Origin: the 2026-10-25 Telegram usability walk (deliverable 2026-10-25-lprglj)
-// found 4 Telegram users refused for funds (balances 0, 0, 9, 66 against a 900
-// price) and could not tell, from that seat, whether those balances were a
+// found a handful of Telegram users refused for funds against a priced action,
+// and could not tell, from that seat, whether their low balances were a
 // migration defect or a resolver-created fresh account. This is that read.
 //
 // For every Telegram Persona: the CURRENT spendable balance is Σ valid Signum
