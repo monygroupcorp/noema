@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
-  loadUpstreamCatalog, runnableToday, upstreamTemplateTable, weightKey, weightKeyOfPath,
+  UPSTREAM_DECLINED, loadUpstreamCatalog, runnableToday, upstreamTemplateTable, weightKey, weightKeyOfPath,
 } from '../../../src/crystal/upstreamTemplates.js'
 import type { Intella } from '../../../src/types/intelligendi.js'
 
@@ -98,4 +98,28 @@ for (const file of files) {
 test('no draft workflows remain — a graph is shipped or it is gone', () => {
   const stray = readdirSync(WORKFLOWS).filter(f => f.includes('.draft.') || f === 'drafts')
   assert.deepEqual(stray, [], `drafts came back: ${stray.join(', ')}`)
+})
+
+// ── clause 3: what the pod can run today is converted, or declined with a reason ────────────
+
+const claimed = new Set(
+  files
+    .map(f => JSON.parse(readFileSync(path.join(WORKFLOWS, f), 'utf8')) as { upstream?: { template?: string | null } })
+    .map(t => t.upstream?.template)
+    .filter((t): t is string => !!t),
+)
+
+test('every template whose weights the pod already holds is claimed by a workflow or declined with why', () => {
+  const open = runnableToday()
+    .map(r => r.name)
+    .filter(n => !claimed.has(n) && !UPSTREAM_DECLINED[n])
+  assert.deepEqual(open, [], `covered upstream templates with no crystal workflow and no declared reason: ${open.join(', ')}`)
+})
+
+test('a declined template is a real catalogue entry, and nothing is both declined and claimed', () => {
+  for (const [name, why] of Object.entries(UPSTREAM_DECLINED)) {
+    assert.ok(catalogNames.has(name), `declined '${name}' is not in the pinned catalogue`)
+    assert.ok(why.length > 20, `declined '${name}' carries no reason`)
+    assert.ok(!claimed.has(name), `'${name}' is declined but a workflow also claims it — one or the other`)
+  }
 })
