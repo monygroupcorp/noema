@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../shell/AppShell';
 import { Ic } from '../lib/icons';
 import { READINESS, MODALITY_TOKEN, custodyGlyph, CUSTODY_LABEL, datasetStatsLine, type Readiness } from '../lib/datasets';
+import {
+  imagesFrom, imagesFromClipboard, imagesFromDrop, mergeFiles, partitionUploadable, rejectedFilesNote, UPLOADABLE_IMAGE_ACCEPT,
+  isUploadableVideoFile, isUploadableAudioFile, partitionUploadableMedia, mediaRejectionNote,
+  UPLOADABLE_VIDEO_ACCEPT, UPLOADABLE_AUDIO_ACCEPT, VIDEO_MAX_BYTES, AUDIO_MAX_BYTES,
+} from '../lib/fileIngest';
 import { runBatch, uploadAsset } from '../lib/upload';
 import { api, getSession, type Dataset, type DatasetModality, type Vestigium } from '../lib/api';
 import { doorPath } from '../lib/entry';
@@ -12,6 +17,10 @@ import { HoldingToggle } from '../lib/HoldingToggle';
 import { liveRecords } from '../lib/muse';
 
 const MODALITIES: DatasetModality[] = ['image', 'video', 'audio', '3d'];
+
+/** Storage signs no 3d content-type at all (storageRouter's ALLOWED_CONTENT_TYPES) — a 3d file
+ *  picked here could only ever 400. Said up front instead of offering a dead-end picker. */
+const THREE_D_UPLOAD_NOTE = '3D datasets are generation-only for now. Use “From a generation” to build one.';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Datasets library (train-datasets-library-spec.md, render noema-train-datasets-library.png) —
@@ -105,6 +114,53 @@ export function Datasets() {
   const [pickedActa, setPickedActa] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const folderInput = useRef<HTMLInputElement>(null);
+
+  // Paste, drop and a folder choice are image-only here — an image is the modality this goal
+  // (dataset-ingest-is-starved) starves. Video and audio get the plain file dialog below
+  // (non-image-datasets-cannot-be-uploaded); 3d has no uploadable type and keeps the
+  // generation-only note.
+  function addFiles(incoming: File[]) {
+    if (incoming.length === 0) return;
+    setFiles((cur) => mergeFiles(cur, incoming));
+  }
+
+  // Storage signs only png/jpeg/webp (storageRouter's ALLOWED_CONTENT_TYPES); a GIF or an AVIF
+  // is an image (isImageFile lets it through) but would reach the server and 400 there instead
+  // of here. Caught here instead, named and with a reason, rather than silently vanishing or
+  // waiting for the upload to fail. A HEIC passes this gate too — uploadAsset converts it to a
+  // JPEG before it ever reaches storage.
+  function addImageFiles(incoming: File[]) {
+    const { ok, rejected } = partitionUploadable(imagesFrom(incoming));
+    addFiles(ok);
+    const note = rejectedFilesNote(rejected);
+    if (note) setErr(note);
+  }
+
+  // Storage also signs one video type (video/mp4) and one audio type (audio/mpeg), each with a
+  // byte cap it enforces at sign time (storageRouter's MAX_BYTES). A file of the wrong type or
+  // over that cap is caught here instead, named with its own reason.
+  function addMediaFiles(kind: 'video' | 'audio', incoming: File[]) {
+    const { isType, maxBytes } = kind === 'video'
+      ? { isType: isUploadableVideoFile, maxBytes: VIDEO_MAX_BYTES }
+      : { isType: isUploadableAudioFile, maxBytes: AUDIO_MAX_BYTES };
+    const { ok, rejected } = partitionUploadableMedia(incoming, isType, maxBytes);
+    addFiles(ok);
+    const note = mediaRejectionNote(rejected);
+    if (note) setErr(note);
+  }
+
+  useEffect(() => {
+    if (!open || source !== 'upload' || modality !== 'image' || busy) return;
+    function onPaste(e: ClipboardEvent) {
+      const images = imagesFromClipboard(e);
+      if (images.length > 0) addImageFiles(images);
+    }
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, source, modality, busy]);
 
   const openModal = () => {
     setOpen(true); setSource('upload'); setName(''); setModality('image');
@@ -124,14 +180,21 @@ export function Datasets() {
     setBusy(true); setErr(null);
     try {
       if (source === 'upload') {
+        // Storage signs no 3d content-type; the picker below is not shown for that modality, so
+        // a file held from an earlier choice must not go up labelled as 3d.
+        if (modality === '3d') throw new Error(THREE_D_UPLOAD_NOTE);
         if (files.length === 0) throw new Error('drop at least one file');
         // Bounded and settled per file. `Promise.all` threw the whole batch away on one
         // rejection, so forty-nine good uploads were discarded to report the fiftieth.
         const batch = await runBatch(files, (file) => uploadAsset(file));
-        if (batch.ok.length === 0) throw new Error('nothing uploaded');
+        if (batch.ok.length === 0) {
+          const named = batch.failedIndexes.map((i, j) => `${files[i].name} (${batch.failureReasons[j]})`);
+          throw new Error(`nothing uploaded: ${named.join(', ')}`);
+        }
         await api.createDataset({ source: 'upload', name: name.trim(), modality, mediaUrls: batch.ok });
         if (batch.failedIndexes.length > 0) {
-          setErr(`${batch.failedIndexes.length} of ${files.length} did not upload and are not in the set: ${batch.failedIndexes.map((i) => files[i].name).join(', ')}`);
+          const named = batch.failedIndexes.map((i, j) => `${files[i].name} (${batch.failureReasons[j]})`);
+          setErr(`${batch.failedIndexes.length} of ${files.length} did not upload and are not in the set: ${named.join(', ')}`);
         }
       } else {
         const actumIds = Array.from(pickedActa);
@@ -150,6 +213,9 @@ export function Datasets() {
   // Generation-seed picker: the caller's own traces that resolved to a completed Actum
   // (Vestigium.actumId), scoped to the chosen modality's genus.
   const eligibleActa = (vestigia ?? []).filter((v) => v.actumId && v.genus === modality);
+  // Narrowed outside the JSX below: `modality` doesn't narrow through the picker's onChange
+  // closure, and this branch only ever renders when it is actually 'video' or 'audio'.
+  const mediaKind: 'video' | 'audio' = modality === 'video' ? 'video' : 'audio';
 
   return (
     <AppShell title="Datasets">
@@ -296,11 +362,44 @@ export function Datasets() {
                 <button className={source === 'generation' ? 'on' : ''} disabled={busy} onClick={() => setSource('generation')}>From a generation</button>
               </div>
 
-              {source === 'upload' ? (
+              {source === 'upload' && modality === '3d' ? (
+                <div className="sub mono">{THREE_D_UPLOAD_NOTE}</div>
+              ) : source === 'upload' && modality === 'image' ? (
+                <div
+                  className={dragOver ? 'drag-over' : undefined}
+                  style={{ borderRadius: 8, outline: dragOver ? '2px dashed var(--accent)' : undefined, outlineOffset: 4 }}
+                  onDragOver={(e) => { if (busy) return; e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOver(false);
+                    if (!busy) addImageFiles(imagesFromDrop(e.nativeEvent));
+                  }}
+                >
+                  <input
+                    type="file" multiple accept={UPLOADABLE_IMAGE_ACCEPT} disabled={busy}
+                    onChange={(e) => { addImageFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+                  />
+                  <button type="button" className="btn ghost sm" disabled={busy} style={{ marginLeft: 8 }}
+                    onClick={() => folderInput.current?.click()}>
+                    choose a folder
+                  </button>
+                  <input
+                    ref={folderInput} type="file" multiple disabled={busy} hidden
+                    aria-label="a folder of images to add"
+                    // @ts-expect-error — `webkitdirectory` has no type in React's DOM typings but every
+                    // evergreen browser honors it; it flattens subfolders into one FileList.
+                    webkitdirectory=""
+                    onChange={(e) => { addImageFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+                  />
+                  <div className="sub mono" style={{ marginTop: 8, opacity: 0.7 }}>or drag images here, or paste one</div>
+                  {files.length > 0 && <div className="sub mono" style={{ marginTop: 8 }}>{files.length} file{files.length === 1 ? '' : 's'} selected</div>}
+                </div>
+              ) : source === 'upload' ? (
                 <div>
                   <input
-                    type="file" multiple accept="image/*,video/*,audio/*" disabled={busy}
-                    onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                    type="file" multiple accept={mediaKind === 'video' ? UPLOADABLE_VIDEO_ACCEPT : UPLOADABLE_AUDIO_ACCEPT} disabled={busy}
+                    onChange={(e) => { addMediaFiles(mediaKind, Array.from(e.target.files ?? [])); e.target.value = ''; }}
                   />
                   {files.length > 0 && <div className="sub mono" style={{ marginTop: 8 }}>{files.length} file{files.length === 1 ? '' : 's'} selected</div>}
                 </div>

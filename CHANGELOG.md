@@ -1,5 +1,184 @@
 # Changelog
 
+## [5.41.0](https://github.com/monygroupcorp/noema/compare/v5.40.0...v5.41.0) (2026-12-08)
+
+
+### Features
+
+* **crystal:** add Ming-Image 0.2 Design-Layer substrate and decompose flow ([70fab47](https://github.com/monygroupcorp/noema/commit/70fab47835849a33d57a0f60f99f2f24773d42d8))
+
+## [5.40.0](https://github.com/monygroupcorp/noema/compare/v5.39.0...v5.40.0) (2026-12-03)
+
+
+### Features
+
+* **api:** any signed-in account can mint, list and revoke personal API keys ([cc58f54](https://github.com/monygroupcorp/noema/commit/cc58f541540d9a97cad66adf47f6a5f0f2f1166c))
+* **api:** any signed-in account can mint, list and revoke personal API keys ([01bd50d](https://github.com/monygroupcorp/noema/commit/01bd50d0172e858cfe227e005f202ca8bb42c767))
+* **crystal:** list the CHEESEWORLD Qwen-Image-2.1 LoRA ([decff8f](https://github.com/monygroupcorp/noema/commit/decff8fb63172cc16a2f8044402b61d342ca83db))
+* **crystal:** Qwen-Image-2.1 t2i and instruction-edit flows ([6994e81](https://github.com/monygroupcorp/noema/commit/6994e81b4b6b2e4d59390c3d1fd87a34c12ab886))
+* **crystal:** Qwen-Image-2.1 t2i and instruction-edit flows ([14d0e2f](https://github.com/monygroupcorp/noema/commit/14d0e2f115cf6f5d0d377b1248e010cec6dcaef2))
+* **datasets:** sign and accept video and audio uploads, byte-capped ([2ebebd9](https://github.com/monygroupcorp/noema/commit/2ebebd9b6f4b663c6dd51837da0f61fe0dd92407))
+* **web:** a visible Sign in on the landing page and the signed-out app bar ([54ebba7](https://github.com/monygroupcorp/noema/commit/54ebba781bc6e8932f10e2f3e6300fa9b83d0e98))
+* **web:** mint, copy and revoke personal API keys from account settings ([bdd5682](https://github.com/monygroupcorp/noema/commit/bdd568270d98f243c910b9eacfd6b56fa5eda1e2))
+
+
+### Bug Fixes
+
+* **api:** an erased account's API keys stop authenticating ([74a0aaa](https://github.com/monygroupcorp/noema/commit/74a0aaa098c0fd61edbdf3d58845ea04cb387b1b))
+* **datasets:** sign and accept video and audio uploads, byte-capped ([d52556b](https://github.com/monygroupcorp/noema/commit/d52556bc0e60fc55ce7e6de73de35c88cb59c0a5))
+* **training:** drop a bare actum id from the cuDNN spike's own comment ([8d61084](https://github.com/monygroupcorp/noema/commit/8d6108438e2d4b2c03e851b1d1ee3305df7fd766))
+* **training:** point the cuDNN spike's log tail at the file the pod actually writes ([1b023fc](https://github.com/monygroupcorp/noema/commit/1b023fc42ffa48ec2de075bdd04687d69ab5c985))
+* **web:** a returning visitor is signed back in, not sent to the sign-up form ([66abc33](https://github.com/monygroupcorp/noema/commit/66abc3343b4e19ecf303a4afedebd7c4c42ccf42))
+* **web:** every upload picker offers only the image types storage signs, and names what it refuses ([7886c28](https://github.com/monygroupcorp/noema/commit/7886c28e82e4953d3a8a8885eddb768dcbe95704))
+* **web:** stop offering video, audio and 3d files the create modal can never upload ([1d2d59a](https://github.com/monygroupcorp/noema/commit/1d2d59a21ba3fa60cb67c15226b2314cf79c5c39))
+* **web:** the add-images panel offers and accepts only what storage signs ([9b66dff](https://github.com/monygroupcorp/noema/commit/9b66dff196a3292cd4bdb0af728ffc7c03c5a42c))
+* **web:** the profile image slots offer only what storage signs, and a failed create names its files ([c940729](https://github.com/monygroupcorp/noema/commit/c940729fbec65ebe6bb4db7fbada0e20577a6fb3))
+
+## [5.39.0](https://github.com/monygroupcorp/noema/compare/v5.38.1...v5.39.0) (2026-11-24)
+
+
+### Features
+
+* **api:** sell the models on a signed contract, metered per key and invoiced ([698c599](https://github.com/monygroupcorp/noema/commit/698c599a1a11c413e315d994143e5bffffd4350c))
+* **web:** the partner dashboard walks the customer from agreement to key ([aa9f4ad](https://github.com/monygroupcorp/noema/commit/aa9f4ad0a32fb92840c9cec9c0886e26dca15993))
+
+
+### Bug Fixes
+
+* **api:** a voided call leaves the B2B bill, not just the record ([adedb09](https://github.com/monygroupcorp/noema/commit/adedb09b72198545d891080ea14401aefb76d4ab))
+* **api:** close the B2B meter's two uncovered dispatch paths ([bd2b5ce](https://github.com/monygroupcorp/noema/commit/bd2b5cede90055f548df9c8cb181ba3ac83264d3))
+* **api:** make the once-per-period invoice rule hold across instances ([c0030df](https://github.com/monygroupcorp/noema/commit/c0030df4ca07fb104aeb2bb5bf77ebbb79b9386a))
+* **api:** meter muse steer and gate the last spend-directing patch ([19725fe](https://github.com/monygroupcorp/noema/commit/19725fe59d6ef0d472e2a83bdf106fbe97edd873))
+* **api:** refuse a partner key on the MCP collect tool too ([fb43716](https://github.com/monygroupcorp/noema/commit/fb43716faec7c67db4b59066c948c32083edcb85))
+* **flow:** a gap-fill reply that doesn't fit its field re-asks, never crashes ([d4b9f59](https://github.com/monygroupcorp/noema/commit/d4b9f596a4363a1e06033e1e61bed390f1c9ef5f))
+* **pod:** retry a workflow once when a just-downloaded lora races ComfyUI's model listing ([abc42dc](https://github.com/monygroupcorp/noema/commit/abc42dcb09f25b48ebd6621053f46b943b24999c))
+* **pod:** retry a workflow once when a just-downloaded lora races ComfyUI's model listing ([8077d47](https://github.com/monygroupcorp/noema/commit/8077d47f85675b394ca569ab2d2bc26180fb09e8))
+
+## [5.38.1](https://github.com/monygroupcorp/noema/compare/v5.38.0...v5.38.1) (2026-11-22)
+
+
+### Bug Fixes
+
+* **allocutio:** wire /train as a Telegram command ([aa02b4f](https://github.com/monygroupcorp/noema/commit/aa02b4f3d169c065a3cfb89e125088b61872ec28))
+* **crystal:** queue a run against a busy warm pod instead of losing or duplicating it ([#777](https://github.com/monygroupcorp/noema/issues/777)) ([1e264d2](https://github.com/monygroupcorp/noema/commit/1e264d2cd1b5891f62b63c524ca5e57a6971354d))
+
+## [5.38.0](https://github.com/monygroupcorp/noema/compare/v5.37.0...v5.38.0) (2026-11-22)
+
+
+### Features
+
+* **crystal:** move the hosted image lanes onto gpt-image-2.6, meter by token usage ([#773](https://github.com/monygroupcorp/noema/issues/773)) ([d217345](https://github.com/monygroupcorp/noema/commit/d217345b15b48ed2291cc6f26729f9ebdfea26f6))
+* **crystal:** pin Comfy-Org's workflow-template library and query it for coverage ([#775](https://github.com/monygroupcorp/noema/issues/775)) ([cdce053](https://github.com/monygroupcorp/noema/commit/cdce0532fd40b41abf9e000a4c4f56fc2365acd2))
+* **web:** convert a HEIC photo to JPEG before it uploads ([#769](https://github.com/monygroupcorp/noema/issues/769)) ([763b605](https://github.com/monygroupcorp/noema/commit/763b60553929cc53515a9611ee33d3125e7d085a))
+* **web:** examples gallery, launchable and browsable, as a manifest for prod to fire ([#774](https://github.com/monygroupcorp/noema/issues/774)) ([ef20920](https://github.com/monygroupcorp/noema/commit/ef209207b56185e8a39178bdbbf500f6434737e6))
+
+
+### Bug Fixes
+
+* **allocutio:** drop the Try again button on a terminal training failure ([#767](https://github.com/monygroupcorp/noema/issues/767)) ([0199ab0](https://github.com/monygroupcorp/noema/commit/0199ab071cd18f4cc17728301d43b4ee0f1fb54d))
+* **arcanum:** reserve exact amount instead of locking a whole note ([#770](https://github.com/monygroupcorp/noema/issues/770)) ([1d0704f](https://github.com/monygroupcorp/noema/commit/1d0704fa350177d45f4a152226d3f6adaad7ed6d))
+* **crystal:** run test:crystal against an ephemeral mongo by default ([#772](https://github.com/monygroupcorp/noema/issues/772)) ([2960280](https://github.com/monygroupcorp/noema/commit/296028006bba62e02db5662b019c73759abdd270))
+* **ledger:** guard lock() against a contended signum ([#768](https://github.com/monygroupcorp/noema/issues/768)) ([a51659e](https://github.com/monygroupcorp/noema/commit/a51659e316275a2a5e971256d4c262896fd8f64e))
+
+## [5.37.0](https://github.com/monygroupcorp/noema/compare/v5.36.0...v5.37.0) (2026-11-22)
+
+
+### Features
+
+* **ops:** restrict origin 80/443 to Cloudflare's published IP ranges ([#756](https://github.com/monygroupcorp/noema/issues/756)) ([a38310c](https://github.com/monygroupcorp/noema/commit/a38310c309ffc6d0bb170d1564ac8643c0d2f066))
+
+
+### Bug Fixes
+
+* **crystal:** complete the warm-pod reuse actum from the SSE stream too ([#763](https://github.com/monygroupcorp/noema/issues/763)) ([d9059bb](https://github.com/monygroupcorp/noema/commit/d9059bb3d9d73758cba8ba310a930815c03b14f4))
+* **ledger:** reserve an identified run's exact cost instead of locking whole notes ([#765](https://github.com/monygroupcorp/noema/issues/765)) ([868bc51](https://github.com/monygroupcorp/noema/commit/868bc510788bbe59d107d10d0cf515c69652a8ff))
+* **migrations:** move tsx to a production dependency ([#757](https://github.com/monygroupcorp/noema/issues/757)) ([9dc5f33](https://github.com/monygroupcorp/noema/commit/9dc5f33eb4a2e4c9f3a81c7c317cade928f5c072))
+* **ops:** gate Docker-published 80/443 in DOCKER-USER, not just ufw ([#762](https://github.com/monygroupcorp/noema/issues/762)) ([68fdc0d](https://github.com/monygroupcorp/noema/commit/68fdc0da58c9ca10fd0d3fdfffa70555dc0805cd))
+* **ops:** give Caddy an access log for noema.art, www, and app ([#759](https://github.com/monygroupcorp/noema/issues/759)) ([dd339f6](https://github.com/monygroupcorp/noema/commit/dd339f626421a4cae6c9cb1a9cc2d16fa0a1b419))
+* **ops:** repoint staging CI build at main, not the frozen chainengine-migration/staging chain ([#754](https://github.com/monygroupcorp/noema/issues/754)) ([882e715](https://github.com/monygroupcorp/noema/commit/882e715187c8ad813bc47c4c9fcf5e36ade85696))
+* **pod:** name the HTTP client on pod and warm-pod completion POSTs ([#764](https://github.com/monygroupcorp/noema/issues/764)) ([b4c46c8](https://github.com/monygroupcorp/noema/commit/b4c46c86f5c0e368ec2334f90a938358e6d7fd52))
+* **repo:** unignore duty ledger logs so duty act can commit them ([#766](https://github.com/monygroupcorp/noema/issues/766)) ([3bf5734](https://github.com/monygroupcorp/noema/commit/3bf5734496b3428c71ac2f94f068b52a6c0b9fc3))
+* **web:** drop the confirm-password field the in-run account gate kept ([#758](https://github.com/monygroupcorp/noema/issues/758)) ([c9d9f36](https://github.com/monygroupcorp/noema/commit/c9d9f3645719321a4edc276e0d81a612ed8ace94))
+* **web:** one rule for what a signed-out visitor sees ([#755](https://github.com/monygroupcorp/noema/issues/755)) ([b4bfb28](https://github.com/monygroupcorp/noema/commit/b4bfb285a525dbe01494312c88eea470385be5b5))
+* **widget:** close the widget-security gate's last two gaps ([#751](https://github.com/monygroupcorp/noema/issues/751)) ([707cb6d](https://github.com/monygroupcorp/noema/commit/707cb6da75804d9c1e43b82c45af2797c610ab10))
+
+## [5.36.0](https://github.com/monygroupcorp/noema/compare/v5.35.0...v5.36.0) (2026-11-21)
+
+
+### Features
+
+* **analytics:** a pseudonymous behaviour corpus that says where visitors stop ([2ea4fd5](https://github.com/monygroupcorp/noema/commit/2ea4fd57801798311bdaba3d5ba509d0058c2d28))
+* **analytics:** a pseudonymous behaviour corpus that says where visitors stop ([80b2c10](https://github.com/monygroupcorp/noema/commit/80b2c101a60f24fe3b363d61c292e12fc1ad60b1))
+
+
+### Bug Fixes
+
+* **blog:** make the canvas and api guides match what actually ships ([#747](https://github.com/monygroupcorp/noema/issues/747)) ([b3c4554](https://github.com/monygroupcorp/noema/commit/b3c4554b05e52aaaa53e216427105d7bdc2a8644))
+* **crystal:** bind licence terms by a flow's weights, not only its declaration ([d826a2c](https://github.com/monygroupcorp/noema/commit/d826a2c9218606eebe9e98044c4c554dfdc915c3))
+* **crystal:** complete the actum from the pod's SSE stream, not just its webhook ([#744](https://github.com/monygroupcorp/noema/issues/744)) ([d280707](https://github.com/monygroupcorp/noema/commit/d28070768e6e5bef008a19f1a0be5830bb8a51ab))
+* **crystal:** let an admin kill switch pull a model out of the public catalogue ([7f889fa](https://github.com/monygroupcorp/noema/commit/7f889fa676b1285d6b3ae306b24651dab51482bf))
+* **crystal:** retire the activity index on every completion rail, not just the webhook ([0b9ea82](https://github.com/monygroupcorp/noema/commit/0b9ea82664275362d84336795f31dc274824e2df))
+* **crystal:** retire the activity index on every completion rail, not just the webhook ([cfd68b1](https://github.com/monygroupcorp/noema/commit/cfd68b10b48284d58d8bdbf7b2a8a5eb392a2205))
+* **crystal:** stop Census draining a studio over its own locked reservation ([5549572](https://github.com/monygroupcorp/noema/commit/55495723d07d3b603b9f13163ea826544c7a2c7a))
+* **crystal:** stop Census draining a studio over its own locked reservation ([5d78b1e](https://github.com/monygroupcorp/noema/commit/5d78b1ef0d0d59c72200faf46a6d4f6201f6f4e7))
+* **crystal:** stub lockedBalance on every fake Signorum in tests/ ([7857600](https://github.com/monygroupcorp/noema/commit/785760046a4b4f6b96f210ba705546f75f415be4))
+* **crystal:** wire Actorum into the production Census call ([f4205ad](https://github.com/monygroupcorp/noema/commit/f4205add0f4eb57df741c867d9144deed4201f3e))
+* **ledger:** log reserve's split-transaction abort over-lock ([#742](https://github.com/monygroupcorp/noema/issues/742)) ([0c40963](https://github.com/monygroupcorp/noema/commit/0c4096354fef94f0a308acdc61af876ffa6d993e))
+* **web:** the route census labels every public page public ([#745](https://github.com/monygroupcorp/noema/issues/745)) ([972848c](https://github.com/monygroupcorp/noema/commit/972848c3cb92a20a940d5aaafbc78767ee56c4fc))
+
+## [5.35.0](https://github.com/monygroupcorp/noema/compare/v5.34.0...v5.35.0) (2026-11-21)
+
+
+### Features
+
+* **crystal:** refuse MiniMax H3 runs from EU/UK/Korea origins before reservation ([#733](https://github.com/monygroupcorp/noema/issues/733)) ([173e688](https://github.com/monygroupcorp/noema/commit/173e688e8658189381df78aa9d32b310e0677ddd))
+* **crystal:** take a reported run's output down on a confirmed abuse violation ([#734](https://github.com/monygroupcorp/noema/issues/734)) ([37dc200](https://github.com/monygroupcorp/noema/commit/37dc200b85d6da0f9e7a98a9dd08db0c0f9419de))
+* **crystal:** walk the collection screens populated, against a local fixture ([e71898f](https://github.com/monygroupcorp/noema/commit/e71898f915272b3c057da89ab1a015f15ee66300))
+* **crystal:** walk the collection screens populated, against a local fixture ([f19ff81](https://github.com/monygroupcorp/noema/commit/f19ff81c15475afa6a70cff3023221fbb84423e8))
+* let any surface report H3 outputs; accept terms from chat ([#735](https://github.com/monygroupcorp/noema/issues/735)) ([5a492db](https://github.com/monygroupcorp/noema/commit/5a492db267b5836b71255e85a43c6b2e98d8447a))
+* **scripts:** a module census — the ten largest and ten most duplicated modules under src/ ([#710](https://github.com/monygroupcorp/noema/issues/710)) ([68f0d85](https://github.com/monygroupcorp/noema/commit/68f0d8515708cb3c8a6c7dfcb28a774cf5488b76))
+* **telegram:** collect photos into a default dataset ([#717](https://github.com/monygroupcorp/noema/issues/717)) ([cba0ff9](https://github.com/monygroupcorp/noema/commit/cba0ff918999076f26965e014560147eadcfdc4a))
+* **web:** dataset images arrive by drop, paste or a chosen folder ([#716](https://github.com/monygroupcorp/noema/issues/716)) ([d9e7401](https://github.com/monygroupcorp/noema/commit/d9e7401507c65da41d491529a46ea3c5550fc046))
+
+
+### Bug Fixes
+
+* **api:** handle a quote for an unregistered ministerium instead of 500ing ([#713](https://github.com/monygroupcorp/noema/issues/713)) ([2b884ab](https://github.com/monygroupcorp/noema/commit/2b884abd9127472208208eee35f73699d37b6a86))
+* **arcanum:** stop snarkjs leaking a file handle on a bad zkey header ([#739](https://github.com/monygroupcorp/noema/issues/739)) ([f3e34bd](https://github.com/monygroupcorp/noema/commit/f3e34bdcc0c60d07b2323883b78476f79d608896))
+* **crystal:** restore cuDNN's own CUDA runtime wheels after the training pod's torch pin ([#718](https://github.com/monygroupcorp/noema/issues/718)) ([84fa658](https://github.com/monygroupcorp/noema/commit/84fa658be8cafbc8254ff724a68e375b139b56f4))
+* **crystal:** retire runmake.* flow registrations that twin a modern id ([#723](https://github.com/monygroupcorp/noema/issues/723)) ([35dc694](https://github.com/monygroupcorp/noema/commit/35dc69461cc0094f5c6dcf7ef05daaa368202c96))
+* **deps:** pin uuid/qs/lodash and force ethersproject's ws to patched versions ([70f8811](https://github.com/monygroupcorp/noema/commit/70f88118c58a1910cf6ce94182833e3be2bbbe85))
+* **deps:** pin uuid/qs/lodash and force ethersproject's ws to patched versions ([acf3ae5](https://github.com/monygroupcorp/noema/commit/acf3ae5c61b9c9dbecded57f6ec2e27fe9846ff3))
+* land the 2026-11-06 security audit fixes ([#711](https://github.com/monygroupcorp/noema/issues/711)) ([d2326d5](https://github.com/monygroupcorp/noema/commit/d2326d5777b5d076fc865f8972cad9589f659b95))
+* **ops:** mount arcanum ceremony custody on staging deploys ([#740](https://github.com/monygroupcorp/noema/issues/740)) ([f50eba1](https://github.com/monygroupcorp/noema/commit/f50eba17123e6f57b0499463ea891be308f2160b))
+* **runs:** stamp the embed sweep's owner before quoting it ([#737](https://github.com/monygroupcorp/noema/issues/737)) ([80ceb3a](https://github.com/monygroupcorp/noema/commit/80ceb3af3c8ebb06f513f2ee75868de0e47642ad))
+* **space:** inspecting a point no longer forces the gallery drawer open ([#720](https://github.com/monygroupcorp/noema/issues/720)) ([4839e0c](https://github.com/monygroupcorp/noema/commit/4839e0c4079aa2e638ad0934f5dc4d72fe6f16ff))
+* **web:** /collections stops filling four buttons with the one live hue at once ([dcd1d6b](https://github.com/monygroupcorp/noema/commit/dcd1d6b7f1617147df870683be417ee87bd36e82))
+* **web:** /lab/landing fits a 390px viewport ([dcbf721](https://github.com/monygroupcorp/noema/commit/dcbf7212d4ecb0dd46e3b0a7f4a8e8652aed59a7))
+* **web:** /status stops holding "Loading your activity…" past a failed read ([da4ca06](https://github.com/monygroupcorp/noema/commit/da4ca0688a2789cbdad8a73f5dc4a62755007883))
+* **web:** a batch of small UI defects at 390px and across the DESIGN.md standard ([2358047](https://github.com/monygroupcorp/noema/commit/235804737a50944105e6a00b3a125c9734f5dca8))
+* **web:** a dropdown is the app's control, not the operating system's ([ac706a4](https://github.com/monygroupcorp/noema/commit/ac706a41c5f19d23d6b07a4049e2f43dff224c08))
+* **web:** concierge stops replaying a stale answer and tiles its output ([#721](https://github.com/monygroupcorp/noema/issues/721)) ([a9e74e2](https://github.com/monygroupcorp/noema/commit/a9e74e22c2e707563de36e422a8a03bcc51540c0))
+* **web:** curation's K/R hint stops advertising a keyboard a touch viewport has none of ([d121f37](https://github.com/monygroupcorp/noema/commit/d121f37d7ccdc710bf824aea5302b39a73140ef3))
+* **web:** EditioExport names reversibility before publishing to hosting, not after ([9b54a55](https://github.com/monygroupcorp/noema/commit/9b54a551ed27827c881a0922180dfb6b242ca136))
+* **web:** EditioExport's download action stops competing with --accent ([2cefb6b](https://github.com/monygroupcorp/noema/commit/2cefb6bc5bca716dc5e3aff68a28e4731021d407))
+* **web:** EditioHub's about-collection card drops its metaphor and its lowercase labels ([d0afe3a](https://github.com/monygroupcorp/noema/commit/d0afe3a932d9f9d912cdd5e11f14b406ec075d05))
+* **web:** EditioHub's section labels and status chip read in sentence case ([ee78dcb](https://github.com/monygroupcorp/noema/commit/ee78dcbd4d284a91ebc337c756cf5da06dd9e5ef))
+* **web:** one accent action per screen, an honest empty counter, and list screens that say how to narrow ([#709](https://github.com/monygroupcorp/noema/issues/709)) ([8a14245](https://github.com/monygroupcorp/noema/commit/8a14245fbd5193b91d5baf59fbe64719041b9181))
+* **web:** the Buy buttons on the pricing page stop reading as disabled ([7c9717c](https://github.com/monygroupcorp/noema/commit/7c9717c762aa82e4e3c251a44b861cbdbd9db55b))
+* **web:** the concierge's send button tells a screen reader what it does ([41ec8fc](https://github.com/monygroupcorp/noema/commit/41ec8fcf6ab1c46348ded8f45601c7772d4dec76))
+* **web:** the dataset picker stops offering image files storage will 400 on ([7a56a18](https://github.com/monygroupcorp/noema/commit/7a56a186c4bc1766f2478d5440bed1886dcb85b8))
+* **web:** the prose-button colour override references .btn's own colour, not a copy of it ([30db1e5](https://github.com/monygroupcorp/noema/commit/30db1e572d5bdadacce2a86ec894ad711bdd0f92))
+* **web:** the run bar on a phone no longer sits on the form it belongs to ([9b9f53b](https://github.com/monygroupcorp/noema/commit/9b9f53bfa15fb2f92d37b569c586559099f40b56))
+* **web:** the teams sign-in notice wraps as prose at phone width, not ragged columns ([8fcf6a3](https://github.com/monygroupcorp/noema/commit/8fcf6a3b84eb69c48bcf1bf8fc266410792e2a18))
+* **web:** TraitRules' exclude/tag rows stay comparable at phone width ([7ed8d2c](https://github.com/monygroupcorp/noema/commit/7ed8d2c787eaf46d50a2966276350e8a19ecbe3e))
+* **web:** TraitsGarden's weight field is comparable against its siblings without scrolling ([ff4e5e2](https://github.com/monygroupcorp/noema/commit/ff4e5e2437221ca192a0e81756e5c412e073c6c9))
+
+
+### Performance Improvements
+
+* **web:** cap the landing/pricing entry chunk at a size budget ([#712](https://github.com/monygroupcorp/noema/issues/712)) ([0ee55d3](https://github.com/monygroupcorp/noema/commit/0ee55d3b1ab7c3a6258ea821dbf96ec778b83299))
+
 ## [5.34.0](https://github.com/monygroupcorp/noema/compare/v5.33.0...v5.34.0) (2026-11-18)
 
 

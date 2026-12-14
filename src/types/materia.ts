@@ -251,6 +251,15 @@ export interface MateriaStore {
    * Returns null when no matching pod is available.
    */
   findWarm(spec: { imageRef?: string; podPolicy?: PodPolicy; shareToken?: string; materiaId?: string }): Promise<Materia | null>
+  /**
+   * Optional: whether a non-idle, non-terminated pod for this image currently exists —
+   * i.e. "one exists, it's just busy" as distinct from "nothing of this image has ever
+   * warmed". Lets a standard-tier dispatch that misses `findWarm` tell those two apart: the
+   * first should queue for the busy pod instead of cold-starting a redundant second one; the
+   * second has nothing to wait for and cold-starts as always. Absent → always cold-starts on
+   * a miss (today's behaviour, unchanged).
+   */
+  hasBusy?(imageRef: string): Promise<boolean>
   /** Return all Materiae that are not terminated — used for graceful shutdown teardown. */
   findActive(): Promise<Materia[]>
   /**
@@ -259,6 +268,13 @@ export interface MateriaStore {
    * its `drainUntil` hard deadline (the stranded-`active` case — see `drainUntil`).
    * Transitions each to 'terminated' (one findOneAndUpdate per pod, so a concurrent
    * claim via findWarm can't lose) and returns them so the caller can destroy the pods.
+   *
+   * `hasLiveActum`, when given, gates the idle+draining immediate-reap case: a warm
+   * pod's status flips to 'idle' the instant its runner reports the job done, which
+   * is BEFORE the completion webhook has settled the actum (WarmPodClient has no
+   * actum/webhook dependency, only Materia). Reaping on sight there races that
+   * webhook and strands the result (noema stuck-actum-drain-reaper-race). Omitted →
+   * today's behavior unchanged (reap on sight).
    */
-  reapIdle(now: Date): Promise<Materia[]>
+  reapIdle(now: Date, hasLiveActum?: (materiaId: string) => Promise<boolean>): Promise<Materia[]>
 }

@@ -1,11 +1,11 @@
 {
   "name": "noema",
-  "version": "5.34.0",
+  "version": "5.41.0",
   "scripts": {
     "dev": "bash scripts/run-crystal.sh",
     "test": "npm run test:hermetic",
     "test:unit": "npx tsx --test tests/unit/**/*.test.ts tests/unit/**/**/*.test.ts",
-    "test:crystal": "./scripts/run-with-env.sh ./scripts/run-tests.sh 'tests/unit/crystal/*.test.ts' 'tests/unit/crystal/**/*.test.ts' 'tests/unit/lib/**/*.test.ts' 'tests/unit/api/**/*.test.ts' 'tests/unit/analytics/**/*.test.ts' 'tests/unit/flow/MongoFlowContextStore.test.ts'",
+    "test:crystal": "./scripts/test-crystal.sh 'tests/unit/crystal/*.test.ts' 'tests/unit/crystal/**/*.test.ts' 'tests/unit/lib/**/*.test.ts' 'tests/unit/api/**/*.test.ts' 'tests/unit/analytics/**/*.test.ts' 'tests/unit/flow/MongoFlowContextStore.test.ts'",
     "dashboard": "node scripts/dashboard.js",
     "guard:claims": "node scripts/guard-claims.mjs",
     "guard:browser-storage": "node scripts/guard-browser-storage.mjs",
@@ -14,10 +14,14 @@
     "guard:weight-addresses": "npx tsx scripts/guard-weight-addresses.ts",
     "report:addressless-weights": "npx tsx scripts/report-addressless-intellae.ts",
     "report:metrics": "npx tsx scripts/report-metrics.ts",
+    "report:funnel": "npx tsx scripts/funnel-report.ts",
+    "guard:widget-security": "node scripts/guard-widget-security.mjs",
     "gen:api-docs": "npx tsx scripts/gen-api-docs.ts",
     "census:modules": "npx tsx scripts/module-census.ts",
+    "census:dead-exports": "npx tsx scripts/dead-exports.ts",
     "muse:roll": "npx tsx scripts/muse-roll.ts",
     "refresh:ofac": "npx tsx scripts/refresh-ofac-blocklist.ts data/ofac-blocklist.json",
+    "templates:upstream": "npx tsx scripts/crystal/upstream-templates.ts",
     "ceremony:finalize": "npx tsx scripts/ceremony-finalize.ts",
     "ceremony:rehearse": "npx tsx scripts/ceremony-rehearsal.ts",
     "typecheck": "tsc --noEmit",
@@ -32,7 +36,7 @@
     "@coinbase/x402": "^2.1.0",
     "@irys/upload": "^0.0.15",
     "@irys/upload-ethereum": "^0.0.16",
-    "@modelcontextprotocol/sdk": "^1.25.3",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@privy-io/server-auth": "^1.17.2",
     "@x402/core": "^2.2.0",
     "@x402/evm": "^2.2.0",
@@ -78,6 +82,7 @@
     "stripe": "^18.2.1",
     "telegraf": "^4.16.3",
     "telegraf-session-local": "^2.1.1",
+    "tsx": "^4.21.0",
     "uuid": "^11.1.0",
     "winston": "^3.17.0",
     "ws": "^8.18.3",
@@ -104,7 +109,6 @@
     "eventsource": "^2.0.2",
     "pino-pretty": "^11.2.1",
     "supertest": "^7.2.2",
-    "tsx": "^4.21.0",
     "typescript": "^6.0.3"
   }
 }

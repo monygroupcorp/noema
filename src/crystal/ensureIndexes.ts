@@ -10,6 +10,9 @@ export async function ensureIndexes(db: Db): Promise<void> {
     db.collection('acta').createIndex({ id: 1 }, { unique: true }),
     db.collection('acta').createIndex({ externusJobId: 1 }, { sparse: true }),
     db.collection('acta').createIndex({ status: 1, expirat: 1 }),
+    // Census's drain-deadline arm: is a live (nascens/agens) actum paired to this pod
+    // right now? Queried once per billable Hospitium per tick.
+    db.collection('acta').createIndex({ materiamId: 1, status: 1 }, { sparse: true }),
 
     // loci — the warm-pod line. `actumId` unique: a run holds one place, which is what
     // makes `enqueue` idempotent. The compound key is what `claim` sorts on — the oldest
@@ -78,6 +81,16 @@ export async function ensureIndexes(db: Db): Promise<void> {
       { testis: 1 },
       { name: 'testis_migration_legacy', unique: true, partialFilterExpression: { auctor: 'migration:legacy' } },
     ),
+    // Pro Monthly subscription grant (card fkhqv3 / helm/redo-dropped-rulings row 30) idempotency:
+    // UNIQUE + PARTIAL on `testis` over subscription-grant signa ONLY. `testis` =
+    // 'stripe:promonthly:<invoiceId>' — one per billed cycle (first charge + every renewal share
+    // this one path). Same durable cross-instance guard as the other stripe:* auctors above: a
+    // redelivered `invoice.paid` collides on the second issue() → the webhook replays the winner's
+    // grant instead of double-crediting the cycle. Scoped to auctor:'stripe:subscription'.
+    db.collection('signa').createIndex(
+      { testis: 1 },
+      { name: 'testis_stripe_subscription', unique: true, partialFilterExpression: { auctor: 'stripe:subscription' } },
+    ),
 
     // animae — soul / identity
     db.collection('animae').createIndex({ id: 1 }, { unique: true }),
@@ -109,6 +122,9 @@ export async function ensureIndexes(db: Db): Promise<void> {
 
     // vestigia — RAG traces (Atlas Vector Search index managed separately in Atlas UI)
     db.collection('vestigia').createIndex({ 'auctorKey.animaId': 1 }, { sparse: true }),
+    // findByActumId — the admin-takedown seam (minimax-h3-violation-takedown) looks up a
+    // reported run's trace by actumId.
+    db.collection('vestigia').createIndex({ actumId: 1 }, { sparse: true }),
 
     // modos — GPU sessions
     db.collection('modos').createIndex({ id: 1 }, { unique: true }),
@@ -230,6 +246,28 @@ export async function ensureIndexes(db: Db): Promise<void> {
 
     // partners — approved B2B partner accounts (one per animaId)
     db.collection('partners').createIndex({ animaId: 1 }, { unique: true }),
+
+    // partnerContracts — signatures on the API Customer Agreement. Append-only, so no unique
+    // key on (animaId, version): re-signing the same version is allowed and the EARLIEST row is
+    // the one that counts, which is what the ascending signedAt serves.
+    db.collection('partnerContracts').createIndex({ id: 1 }, { unique: true }),
+    db.collection('partnerContracts').createIndex({ animaId: 1, version: 1, signedAt: 1 }),
+
+    // partnerUsage — the B2B meter. `_id` IS the actumId (that is what makes `record` idempotent
+    // and lets the completion webhook address a row it knows only by run), so the only index it
+    // needs is the billing-window scan: one partner, one period, by the time the call was made.
+    db.collection('partnerUsage').createIndex({ animaId: 1, calledAt: -1 }),
+
+    // partnerInvoices — a period is billed once. The unique partial index is the durable form of
+    // that rule: `issue` reads for a clash first, but a read-then-write alone is a race between
+    // two instances, and this is the guard that actually holds. Scoped to rows that are NOT void,
+    // because voiding an invoice is exactly how a period is deliberately re-billed.
+    db.collection('partnerInvoices').createIndex({ id: 1 }, { unique: true }),
+    db.collection('partnerInvoices').createIndex(
+      { animaId: 1, periodStart: 1, periodEnd: 1 },
+      { unique: true, partialFilterExpression: { status: { $in: ['open', 'paid'] } } },
+    ),
+    db.collection('partnerInvoices').createIndex({ animaId: 1, issuedAt: -1 }),
 
     // materiae — GPU pod records
     db.collection('materiae').createIndex({ id: 1 }, { unique: true }),

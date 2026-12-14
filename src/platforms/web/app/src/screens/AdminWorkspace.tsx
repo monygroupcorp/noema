@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { doorPath } from '../lib/entry';
+import { Link } from 'react-router-dom';
 import { AppShell } from '../shell/AppShell';
+import { AccountGate } from '../shell/AccountGate';
 import { Ic } from '../lib/icons';
 import { api } from '../lib/api';
 import type { RevenueReport, CogsReport } from '../lib/api';
@@ -18,11 +18,6 @@ const money = (n: number) => n.toLocaleString(undefined, { style: 'currency', cu
 
 export function AdminWorkspace() {
   const { session, ready } = useSession();
-  // Where the door hands this visitor back once their session is live: the page they were
-  // already on. Turning someone away for want of an account should not also cost them the
-  // walk back to what they were doing.
-  const { pathname, search } = useLocation();
-  const here = pathname + search;
   const [admin, setAdmin] = useState(false);
   const [revenue, setRevenue] = useState<RevenueReport | null>(null);
   const [cogs, setCogs] = useState<CogsReport | null>(null);
@@ -59,11 +54,7 @@ export function AdminWorkspace() {
         {!ready && <div className="sub">Loading…</div>}
 
         {ready && !session && (
-          <div className="empty">
-            <div className="t">Sign in to continue</div>
-            <div className="s">The admin workspace is restricted to the platform administrator.</div>
-            <Link className="btn" to={doorPath(here)}><Ic name="circle-user" /> Sign in</Link>
-          </div>
+          <AccountGate why="The admin workspace is restricted to the platform administrator." />
         )}
 
         {ready && session && !admin && (
@@ -82,6 +73,16 @@ export function AdminWorkspace() {
               <div className="byo-body" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 'var(--s3)' }}>
                 <div className="sub">Publications the moderation gate held, awaiting approve/reject/confirm-CSAM.</div>
                 <Link className="btn" to="/admin/review" style={{ alignSelf: 'flex-start' }}><Ic name="eye" /> Open feed review</Link>
+              </div>
+            </div>
+
+            <div className="byo-row">
+              <div className="byo-head">
+                <span className="byo-prov">Reports</span>
+              </div>
+              <div className="byo-body" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 'var(--s3)' }}>
+                <div className="sub">In-app bug/feature/feedback/abuse reports. A confirmed abuse violation strikes the subject and takes the reported run's output down.</div>
+                <Link className="btn" to="/admin/reports" style={{ alignSelf: 'flex-start' }}><Ic name="flag" /> Open reports</Link>
               </div>
             </div>
 

@@ -22,10 +22,14 @@ import { AlchemyPricer, nullPricer } from './crystal/AssetPricer.js'
 import { permissiveSanctionsScreen, type SanctionsScreen } from './compliance/SanctionsScreen.js'
 import { createVestigiaRouter } from './api/vestigia/vestigiaRouter.js'
 import { createQuerelaRouter } from './api/querela/querelaRouter.js'
+import { fileAbuseReport } from './api/querela/fileAbuseReport.js'
 import { ownerKeyOf } from './crystal/ownerKey.js'
-import { requiredUseTerms } from './crystal/useTerms.js'
+import { requiredUseTerms, acceptUseTerms } from './crystal/useTerms.js'
+import { licenseUseTerms } from './crystal/modelLicense.js'
 import { createPartnerRequestRouter } from './api/partner/partnerRequestRouter.js'
 import { createPartnerAdminRouter } from './api/partner/partnerAdminRouter.js'
+import { createPartnerBillingRouter } from './api/partner/partnerBillingRouter.js'
+import { PARTNER_CONTRACT_VERSION } from './crystal/partnerContract.js'
 import { verifyApiKeyToAccountId as verifyApiKeyToAccountIdCore } from './crystal/apiKeys.js'
 import { createQuerelaAdminRouter } from './api/querela/querelaAdminRouter.js'
 import { createArcanumRouter, REPO_ZKEY_PATH } from './api/arcanum/arcanumRouter.js'
@@ -74,6 +78,9 @@ import { WideEventStore }         from './analytics/WideEventStore.js'
 import { ensureWideIndexes }      from './analytics/ensureWideIndexes.js'
 import { startAnalyticsListener } from './analytics/analyticsListener.js'
 import { createAnalyticsRouter }  from './api/internal/analyticsRouter.js'
+import { BehaviourEventStore }    from './analytics/BehaviourEventStore.js'
+import { ensureBehaviourIndexes } from './analytics/ensureBehaviourIndexes.js'
+import { createEventsRouter }     from './api/internal/eventsRouter.js'
 import { PublicationWorker } from './crystal/PublicationWorker.js'
 import { selectModerationGate, type ModerationGate } from './crystal/ModerationGate.js'
 import { permissivePromptGuard, type PromptGuard } from './crystal/PromptGuard.js'
@@ -419,6 +426,7 @@ async function main(): Promise<void> {
   log.info('MongoDB connected')
   await ensureIndexes(mongo.db(DB_NAME))
   await ensureWideIndexes(mongo.db(DB_NAME))
+  await ensureBehaviourIndexes(mongo.db(DB_NAME))
   log.info('Indexes ensured')
 
   // 2. Build embedding functions (CLIP service) and hosted-API providers
@@ -764,6 +772,27 @@ async function main(): Promise<void> {
     onResolution: (cb) => { resCb = cb },
   }
 
+  // An abuse report names a run; its owner and its flow's licence terms are read from the run
+  // itself, never from the reporter. Shared by the REST reports route and the Telegram
+  // delivery menu's own Report tap — one answer to "who owns this run, under what terms"
+  // regardless of which surface the report came from.
+  const resolveRunForReport = async (runId: string): Promise<{ ownerKey: string; useTerms: string[] } | null> => {
+    const actum = await ring.actorum.findById(runId)
+    if (!actum) return null
+    const entry = await ring.actumIndex?.findByActumId?.(runId)
+    const owner = entry?.animaId ? { animaId: entry.animaId }
+      : entry?.commitment ? { commitment: entry.commitment }
+      : actum.bursaToken ? { bursaToken: actum.bursaToken }
+      : null
+    if (!owner) return null
+    const useTerms = await requiredUseTerms(
+      await ring.modorum.find(actum.modusId),
+      (id) => ring.modorum.find(id),
+      async (id) => licenseUseTerms((await intellae.find(id))?.license),
+    )
+    return { ownerKey: ownerKeyOf(owner), useTerms }
+  }
+
   // 6. Register ExecuteFlow
   const executeFlow = new ExecuteFlow({
     modorum: ring.modorum,
@@ -786,12 +815,17 @@ async function main(): Promise<void> {
       inline: raw => parseManifest(raw) !== null,
     },
     fundingUrl: FUNDING_URL,
-    // A flow under licence terms (MiniMax H3) runs only for a caster who accepted them on the
-    // web and is not suspended; the same records the REST run route reads.
+    // A flow under licence terms (MiniMax H3) runs only for a caster who accepted them and is
+    // not suspended; the same records the REST run route reads. `accept` lets the chat surface
+    // (Telegram, Discord, …) take the click-through itself — a Telegram-only caster with no
+    // linked web account can tap Accept here and run, rather than being sent to a web account
+    // that does not exist for them.
     useTerms: {
       accepted: async (identity) => (await consuetudinum.resolveGeneratio(identity))?.termsAccepted,
       strikes: (identity, termsId) => ring.querelae.countViolations(ownerKeyOf(identity), termsId),
+      accept: (identity, termsId) => acceptUseTerms(consuetudinum, identity, termsId),
     },
+    intellarum: intellae,
     siteUrl: PUBLIC_BASE,
   })
   router.register(executeFlow)
@@ -872,6 +906,12 @@ async function main(): Promise<void> {
     actumIndex: ring.actumIndex,
     vocator: ring.vocator,
     consuetudinum,
+    datasets: ring.datasets,
+    mediaFetcher: httpMediaFetcher,
+    // Collecting (noema/telegram-photos-into-a-dataset): a bare idle photo gets re-hosted
+    // into the same bucket everything else on this deployment lands in. Absent on a
+    // deployment with no R2 configured, where collecting mode cannot turn on either.
+    ...(RUNPOD_R2 ? { objectStore: new R2Uploader(RUNPOD_R2) } : {}),
     fundingUrl: FUNDING_URL,
     ...(process.env.TELEGRAM_BOT_USERNAME ? { botUsername: process.env.TELEGRAM_BOT_USERNAME } : {}),
     // Private generation (noema-347): a private run's output is a marker, so the bot mints a
@@ -887,6 +927,16 @@ async function main(): Promise<void> {
     } : {}),
     terminatePod: RUNPOD_API_KEY ? (podId) => terminatePod(RUNPOD_API_KEY, podId) : undefined,
     acta: ring.actorum,
+    // The delivery menu's Report button (Section V.5 of licences such as MiniMax H3's) —
+    // one write path shared with the web's own report control (POST /v1/reports), so a
+    // reported run is deduped/rate-limited/strike-counted the same way regardless of surface.
+    // A fixed description: a chat tap carries no free text, and the store's dedup key is the
+    // (reporter, run) pair, not the wording (same as a worded web report repeating itself).
+    reportAbuse: (auctor, actumId) => fileAbuseReport(
+      { querelae: ring.querelae, resolveRun: resolveRunForReport },
+      ownerKeyOf(auctor),
+      { runId: actumId, description: 'Flagged via Telegram.' },
+    ),
     cancelActum: async (actumId, reason) => {
       const a = await ring.actorum.findById(actumId)
       if (a && a.status !== 'completus' && a.status !== 'fractus') {
@@ -1041,6 +1091,9 @@ async function main(): Promise<void> {
   // consumers below) so the admin COGS report can read off the SAME instance analyticsListener
   // writes through.
   const wideStore = new WideEventStore(mongo.db(DB_NAME))
+  // Behaviour corpus (noema/user-behaviour-corpus) — non-run visitor events (catalog view,
+  // quote, sign-in, funding attempt), pseudonymous-keyed, device-bucketed, no IP/raw-UA.
+  const behaviourStore = new BehaviourEventStore(mongo.db(DB_NAME))
 
   // GDPR Art. 17 right-to-erasure (noema-025) — build the erased-account denylist (session
   // revocation, shared with the auth acceptors below so an erase is visible to verifyJwt at once)
@@ -1069,6 +1122,8 @@ async function main(): Promise<void> {
   const mandata = new MongoMandatum(mongo.db(DB_NAME).collection('mandata'))
   await mandata.ensureIndexes().catch((err) => log.warn('mandata index ensure failed', { error: String(err) }))
 
+  void ring.proMonthlySubscriptions.ensureIndexes?.().catch(err => log.warn('proMonthlySubscriptions: ensureIndexes failed', { error: String(err) }))
+
   const crystalApi = new CrystalApi({
     pricer,
     mandata,
@@ -1085,6 +1140,7 @@ async function main(): Promise<void> {
     completor: ring.completor,
     actorum: ring.actorum,
     signorum: ring.signorum,
+    proMonthlySubscriptions: ring.proMonthlySubscriptions,
     fundamentorum: ring.fundamentorum,
     hospitia: ring.hospitia,
     materiae: ring.materiae,
@@ -1136,6 +1192,9 @@ async function main(): Promise<void> {
     // Admin revenue report (conditional-license tripwire, ADR-0013 §5): the trailing-12mo rollup
     // + the last persisted band. Read-only; the scheduled evaluator (below) owns alerts/persistence.
     redituum: ring.redituum,
+    // The B2B invoice book — backs the invoice checkout, and the webhook branch that settles an
+    // invoice instead of crediting a pack.
+    partnerInvoices: ring.partnerInvoices,
     tripwireBand: ring.tripwireBand,
     // Admin COGS report (admin workspace, credits-only/read-only): trailing-window rollup of
     // per-job costUsd off the same wide-event store the analytics listener writes through.
@@ -1185,6 +1244,16 @@ async function main(): Promise<void> {
     animae: ring.animae,
     ...(process.env.JWT_SECRET ? { jwtSecret: process.env.JWT_SECRET } : {}),
     verifyApiKeyToAccountId,
+    // The B2B gate, asked on every request that presents a partner key and on no other key.
+    // The mint checked these same three facts once; all three decay, so the call asks again —
+    // a revoked partner, a retired agreement version, or a removed billing account stops
+    // authenticating rather than waiting for someone to notice. See `apiAcceptors.ts`.
+    partnerKeyAdmitted: async (animaId, contractVersion) => {
+      if (contractVersion !== PARTNER_CONTRACT_VERSION) return false
+      const partner = await ring.partners.find(animaId)
+      if (!partner || partner.status === 'revoked' || !partner.billing) return false
+      return (await ring.partnerContracts.findCurrent(animaId, PARTNER_CONTRACT_VERSION)) !== null
+    },
     // Federated (JWKS) SSO — trusted-issuer registry + the live prod JWKS override.
     issuers: ring.issuers,
     jwksOverride: parseJwksOverride(process.env.AGENT_JWKS_OVERRIDE),
@@ -1201,26 +1270,36 @@ async function main(): Promise<void> {
   app.use('/v1/reports', express.json(), createQuerelaRouter({
     querelae: ring.querelae,
     identity: apiResolver,
-    // An abuse report names a run; its owner and its flow's licence terms are read from the run.
-    // The owner comes from the actum index (identified and commitment runs) or, for a run paid by
-    // an anonymous purse, from the purse token the actum carries.
-    resolveRun: async (runId) => {
-      const actum = await ring.actorum.findById(runId)
-      if (!actum) return null
-      const entry = await ring.actumIndex?.findByActumId?.(runId)
-      const owner = entry?.animaId ? { animaId: entry.animaId }
-        : entry?.commitment ? { commitment: entry.commitment }
-        : actum.bursaToken ? { bursaToken: actum.bursaToken }
-        : null
-      if (!owner) return null
-      const useTerms = await requiredUseTerms(await ring.modorum.find(actum.modusId), (id) => ring.modorum.find(id))
-      return { ownerKey: ownerKeyOf(owner), useTerms }
-    },
+    resolveRun: resolveRunForReport,
+    bursarium: ring.bursarium,
   }))
   // Admin read + triage of those reports (list across all owners, close). Platform-admin
   // only — see querelaAdminRouter.ts's header for why the gate is reproduced there rather
   // than shared via the CrystalApi facade.
-  app.use('/v1/admin/reports', express.json(), createQuerelaAdminRouter({ querelae: ring.querelae, identity: apiResolver }))
+  app.use('/v1/admin/reports', express.json(), createQuerelaAdminRouter({
+    querelae: ring.querelae,
+    identity: apiResolver,
+    // A confirmed violation takes the run's output down (minimax-h3-violation-takedown):
+    // retract every live, non-private Editio of the run (feed/bucket/marketplace/…), then
+    // privatize any gallery-listed/link-shared Vestigium trace of the same run. The admin
+    // auctor the router already resolved is reused (not re-derived) so `_assertPlatformAdmin`
+    // runs against the SAME identity both times.
+    takedownRun: async (auctor, runId) => {
+      const editions = await crystalApi.adminRetractAllEditions(auctor, { kind: 'actum', id: runId })
+      const traces = await ring.vestigiorum.findByActumId(runId)
+      const privatized: string[] = []
+      for (const v of traces) {
+        if (v.visibilitas === 'privata') continue
+        await ring.vestigiorum.update(v.id, { visibilitas: 'privata' })
+        privatized.push(v.id)
+      }
+      return { ...editions, privatizedVestigia: privatized }
+    },
+  }))
+
+  // Behaviour corpus intake (noema/user-behaviour-corpus) — non-run visitor events. Mirrors
+  // querelaRouter's shape: anon-capable, own rate limit, no CrystalApi facade.
+  app.use('/v1/events', express.json(), createEventsRouter({ events: behaviourStore, identity: apiResolver, bursarium: ring.bursarium }))
 
   // Partner program intake (B2B "request a demo") — public, anon-capable (identity is
   // OPPORTUNISTIC here: a logged-in submitter's animaId is attached, but resolution
@@ -1236,6 +1315,15 @@ async function main(): Promise<void> {
   app.use('/v1/admin/partner-requests', express.json(), createPartnerAdminRouter({
     partnerRequests: ring.partnerRequests,
     partners: ring.partners,
+    identity: apiResolver,
+  }))
+  // The B2B billing desk: read a partner's meter for a period, and issue the invoice drawn from
+  // it. Platform-admin only, same reproduced gate, its own file for the same reason the review
+  // queue has one — see partnerBillingRouter.ts's header.
+  app.use('/v1/admin/partner-billing', express.json(), createPartnerBillingRouter({
+    partners: ring.partners,
+    usage: ring.partnerUsage,
+    invoices: ring.partnerInvoices,
     identity: apiResolver,
   }))
 
@@ -1411,7 +1499,10 @@ async function main(): Promise<void> {
     bursarium: ring.bursarium,
     partners: ring.partners,
     partnerRequests: ring.partnerRequests,
-    apiKeys: { personae: ring.personae, usersCol },
+    partnerContracts: ring.partnerContracts,
+    partnerUsage: ring.partnerUsage,
+    partnerInvoices: ring.partnerInvoices,
+    apiKeys: { personae: ring.personae, usersCol, partners: ring.partners, contracts: ring.partnerContracts },
     ...(meExporter ? { exporter: meExporter } : {}),
     rateLimiters: { publish: publishLimiter },
   }))
@@ -1447,6 +1538,7 @@ async function main(): Promise<void> {
   app.use('/api/v1/x402', express.json(), createX402AgentRouter({
     legati: ring.legati,
     modorum: ring.modorum,
+    intellarum: intellae,
     facilitator: cdpFacilitator ?? disabledX402Facilitator,
     log: ring.x402Log,
     config: x402Config,
@@ -1608,7 +1700,7 @@ async function main(): Promise<void> {
 
   // MCP adapter (/v1/mcp) — the same facade as REST, exposed as MCP tools + crystal://
   // resources for agent tool-use (Phase 3). Stateless per-request streamable-HTTP transport.
-  app.use('/v1/mcp', createMcpRouter({ api: crystalApi, identity: apiResolver }))
+  app.use('/v1/mcp', createMcpRouter({ api: crystalApi, identity: apiResolver, partnerUsage: ring.partnerUsage }))
 
   const INTERNAL_SECRET = process.env.INTERNAL_SECRET
   // The `/internal` routers below check `INTERNAL_SECRET` unconditionally, so an unset value
@@ -1623,13 +1715,21 @@ async function main(): Promise<void> {
   // Idle-pod reaper — terminate warm pods that sat idle past their warmUntil
   // deadline (default 1 min past delivery). Prevents keep-warm pods from billing
   // indefinitely when no follow-up job reuses them.
+  // A draining pod's release can flip it back to 'idle' before the completion
+  // webhook that same job is waiting on has settled the actum (see reapIdle's
+  // `hasLiveActum` doc comment) — check the one store every rail already uses
+  // for this (Census wires the same method for the mirror case on `active`).
+  const findLiveByMateriamId = ring.actorum.findLiveByMateriamId?.bind(ring.actorum)
+  const hasLiveActum = findLiveByMateriamId
+    ? async (materiaId: string) => (await findLiveByMateriamId(materiaId)).length > 0
+    : undefined
   if (RUNPOD_API_KEY) {
-    startIdleReaper(materiae, (externusId) => terminatePod(RUNPOD_API_KEY, externusId), 30_000)
+    startIdleReaper(materiae, (externusId) => terminatePod(RUNPOD_API_KEY, externusId), 30_000, hasLiveActum)
     log.info('idle-pod reaper started', { warmTtlMs: RUNPOD_WARM_TTL_MS })
   } else if (process.env.DEV_FAKE_POD) {
     // Fake mode has no real pods to kill; reapIdle still flips the Materia to
     // terminated and emits pod.reaped so the bulletin freezes to a receipt.
-    startIdleReaper(materiae, async () => {}, 10_000)
+    startIdleReaper(materiae, async () => {}, 10_000, hasLiveActum)
     log.warn('idle-pod reaper started (fake mode)', { warmTtlMs: RUNPOD_WARM_TTL_MS })
   }
 
@@ -1701,6 +1801,7 @@ async function main(): Promise<void> {
     signorum: ring.signorum,
     nexus,
     modos: ring.modos,
+    acta: ring.actorum,
   }, 60_000)
   log.info('census started', { tickMs: 60_000 })
 
@@ -1723,7 +1824,7 @@ async function main(): Promise<void> {
   log.info('license tripwire started', { tickMs: 6 * 60 * 60 * 1000 })
 
   app.use('/internal', createLiveRouter(INTERNAL_SECRET))
-  app.use('/internal/analytics', createAnalyticsRouter(wideStore, INTERNAL_SECRET))
+  app.use('/internal/analytics', createAnalyticsRouter({ wideStore, behaviourStore, actorum: ring.actorum }, INTERNAL_SECRET))
   // BYO-secrets Phase C: the weight-download proxy. Mounted only when a job-token secret AND a
   // secret store are configured (the same envs that let the Compiler rewrite gated urls). A pod
   // presents its per-job token; we stream the owner's gated private weights with their BYO token
@@ -1899,6 +2000,8 @@ async function main(): Promise<void> {
     ...(exitusResolver ? { resolveExitus: exitusResolver } : {}),
     materiae,
     actumIndex: ring.actumIndex,
+    // The B2B meter's settle/void half. A no-op for every run that is not a partner run.
+    partnerUsage: ring.partnerUsage,
     vestigiorum: ring.vestigiorum,
     collectioRouter: ring.collectioCursor,
     compositusRouter: ring.compositusCursor,
@@ -1988,6 +2091,7 @@ async function main(): Promise<void> {
     { command: 'run',     description: 'Run any flow by name'                 },
     { command: 'chat',    description: 'Chat with an AI model'                },
     { command: 'flows',   description: 'Browse all available tools'           },
+    { command: 'train',   description: 'Train a LoRA on a dataset'            },
     { command: 'arm',     description: 'Set up a warm studio'                 },
     { command: 'status',  description: 'Balance and running gens'             },
     { command: 'wallet',  description: 'How to top up credits'                },

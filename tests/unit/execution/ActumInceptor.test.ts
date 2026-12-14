@@ -4,6 +4,7 @@ import type { Modus } from '../../../src/types/modus.js'
 import type { Actum } from '../../../src/types/actum.js'
 import type { Signum, Signa } from '../../../src/types/significandi.js'
 import type { Cursor, Actorum, Cursorum, Inceptio } from '../../../src/types/cursus.js'
+import { MemorySignorum } from '../../../src/ledger/MemorySignorum.js'
 import { ActumInceptor, InsufficientFundsError, DEFAULT_EXPIRAT_MS, MAX_TERMINUS_MS } from '../../../src/execution/ActumInceptor.js'
 
 // ---------------------------------------------------------------------------
@@ -70,8 +71,22 @@ function makeSignorum(signa: Signa = [makeSignum(500n)]) {
     history: async (_by: { animaId: string } | { commitment: string }) => signa,
     earningTotals: async () => [],
     listEarnings: async () => ({ entries: [] }),
+    lockedBalance: unmodelled('Signorum', 'lockedBalance'),
     sessionBudget: unmodelled('Signorum', 'sessionBudget'),
-    reserve: unmodelled('Signorum', 'reserve'),
+    // Whole-note greedy cover, smallest first; splitting is MemorySignorum's to model (see the
+    // single-note test below, which runs against the real in-memory ledger).
+    reserve: async (_by: { animaId: string } | { commitment: string }, amount: bigint) => {
+      const ids: string[] = []
+      let covered = 0n
+      for (const s of [...signa].filter(x => x.status === 'valid').sort((a, b) => (a.valor < b.valor ? -1 : 1))) {
+        if (covered >= amount) break
+        ids.push(s.id)
+        covered += s.valor
+      }
+      if (covered < amount) return { ok: false as const, available: covered }
+      locked.push(...ids)
+      return { ok: true as const, signaIds: ids, locked: covered }
+    },
     findByTestis: unmodelled('Signorum', 'findByTestis'),
     ownsAny: unmodelled('Signorum', 'ownsAny'),
     settle: unmodelled('Signorum', 'settle'),
@@ -447,4 +462,77 @@ test('the bursa payment path stamps the same resolved deadline as the identified
     const lowerMs = a.expirat!.getTime() - before
     assert.ok(upperMs <= declared && lowerMs > declared - 60_000, `${label} path: expected ~${declared}ms, got ${upperMs}ms`)
   }
+})
+
+// A settle folds the payer's remainder into one note, so an identified payer routinely holds a
+// single large note. A run must lock only its reservation and leave the rest spendable, or a
+// second run on the same account reads a zero balance.
+test('a single large reward note is split: the run locks its reservation, the rest stays spendable', async () => {
+  const signorum = new MemorySignorum()
+  const note = await signorum.issue({ animaId: 'anima-1', forma: 'reward', valor: 47979n, auctor: 'settle:delta' })
+  const inceptor = new ActumInceptor({
+    modorum: makeModorum(makeModus()),
+    cursorum: makeCursorum(makeRunner(900n)),
+    signorum,
+    acta: makeActa(),
+  })
+
+  const actum = await inceptor.initiate(makeParams())
+
+  const rows = await signorum.history({ animaId: 'anima-1' })
+  const parent = rows.find(s => s.id === note.id)!
+  const locked = rows.filter(s => s.status === 'locked')
+  const valid = rows.filter(s => s.status === 'valid')
+  assert.equal(parent.status, 'spent', 'the parent note is consumed by the split, not locked whole')
+  assert.deepEqual(locked.map(s => [s.valor, s.actumId]), [[900n, actum.id]])
+  assert.deepEqual(valid.map(s => [s.valor, s.forma]), [[47079n, 'reward']])
+  assert.deepEqual(actum.signaConsumed, [locked[0]!.id])
+  assert.equal(await signorum.balance({ animaId: 'anima-1' }), 47079n)
+
+  // A second run on the same account starts against the spendable remainder.
+  const second = await inceptor.initiate(makeParams())
+  const lockedAfter = (await signorum.history({ animaId: 'anima-1' })).filter(s => s.status === 'locked')
+  assert.deepEqual(lockedAfter.map(s => s.valor).sort(), [900n, 900n])
+  assert.deepEqual(new Set(lockedAfter.map(s => s.actumId)), new Set([actum.id, second.id]))
+  assert.equal(await signorum.balance({ animaId: 'anima-1' }), 46179n)
+})
+
+// The legacy commitment path selects from a `history()` snapshot and then calls the unguarded
+// `lock()` — a TOCTOU window: a winner can lock the same note between this caller's read and its
+// own lock() call. Pin that the loser throws instead of creating an actum whose `signaConsumed`
+// names a note it never actually holds.
+test('commitment path: a note a race already locked between the read and the lock never ends up in signaConsumed', async () => {
+  const modus = makeModus()
+  const commitment = 'race-commit'
+  const signorum = new MemorySignorum()
+  const note = await signorum.issue({ forma: 'arcanum', valor: 500n, auctor: 'test', testis: commitment })
+
+  // The snapshot this caller already read — the note was still valid at the time.
+  const staleHistory = await signorum.history({ commitment })
+
+  // A concurrent winner locks the SAME note for real, closing the window this caller read past.
+  await signorum.lock([note.id], 'actum-winner')
+
+  // This caller keeps acting on its now-stale read (balance agreed at read time too).
+  signorum.balance = async () => 500n
+  signorum.history = async () => staleHistory
+
+  const acta = makeActa()
+  const inceptor = new ActumInceptor({
+    modorum: makeModorum(modus),
+    cursorum: makeCursorum(makeRunner(500n)),
+    signorum,
+    acta,
+  })
+
+  await assert.rejects(
+    () => inceptor.initiate(makeParams({ by: { commitment } })),
+    /not valid/i,
+  )
+  assert.equal(acta.records.length, 0, 'the losing call must not record an actum for a note it never actually locked')
+
+  // The real store still shows only the winner holding the note.
+  const real = await MemorySignorum.prototype.history.call(signorum, { commitment })
+  assert.equal(real[0].status, 'locked')
+  assert.equal(real[0].actumId, 'actum-winner')
 })

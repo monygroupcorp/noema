@@ -3,6 +3,7 @@ import type { EnvelopeMediaType } from '../envelopeMedia.js'
 import { COPY, HELP_TEXT } from '../../lexicon/copy.js'
 import { SHARE_TOKEN_ALPHABET, SHARE_TOKEN_LENGTH } from '../../../crystal/shareToken.js'
 import { CANON_VERBS } from '../../../crystal/canonVerbs.js'
+import { TRAINING_MODUS_ID } from '../../../crystal/MandatumRunner.js'
 
 export { HELP_TEXT }
 
@@ -72,6 +73,25 @@ export interface CommandDeps {
   issueTelegramRecovery?(userId: string): Promise<string>
   /** Where credits are bought on the web. Absent → /wallet still says the route, with no link. */
   fundingUrl?: string
+  /**
+   * Current Telegram "collecting" state, as the status line bare `/collect` shows. Optional —
+   * absent, /collect reports the command as unavailable (same shape as /bind without
+   * bindVerb). Wired by TelegramAllocutio against the dataset + owner-keyed preference stores.
+   */
+  collectStatus?(userId: string): Promise<string>
+  /** Turn collecting on/off and return the confirmation line (`/collect on|off`). */
+  setCollecting?(userId: string, on: boolean): Promise<string>
+  /**
+   * The default-dataset status line bare `/dataset` shows: name + how much it holds, minting
+   * one if the caller has none yet. Optional — same availability gate as collectStatus.
+   */
+  datasetStatus?(userId: string): Promise<string>
+  /** Every dataset the caller owns, as a status line (`/dataset list`). */
+  datasetList?(userId: string): Promise<string>
+  /** Point the default at an existing dataset by name or id (`/dataset use <name>`). */
+  datasetUse?(userId: string, nameOrId: string): Promise<string>
+  /** Create a fresh dataset and set it as default (`/dataset new <name>`). */
+  datasetNew?(userId: string, name: string): Promise<string>
 }
 
 /** Deep-link account-link payload: `/start link_<code>` (code is base64url from makeLinkToken). */
@@ -79,8 +99,9 @@ const LINK_PAYLOAD_RE = /^link_([A-Za-z0-9_-]+)$/
 
 /** Every command this router answers. Kept beside the switch it mirrors. */
 const KNOWN_COMMANDS = new Set([
-  '/start', '/make', '/run', '/bind', '/chat', '/flows', '/arm',
+  '/start', '/make', '/run', '/bind', '/chat', '/flows', '/train', '/arm',
   '/cancel', '/stop', '/status', '/wallet', '/recover', '/help',
+  '/collect', '/dataset',
 ])
 
 /** Parse a message's leading token into a bare command (`/MAKE@bot a cat` → `/make`). */
@@ -262,6 +283,19 @@ export class CommandRouter {
         ack()
         return
 
+      case '/train':
+        // No canon verb covers "trains a LoRA" (modi.ts), so this goes straight at the
+        // one training modus rather than through CANON_VERBS — unlike /make and /chat,
+        // which resolve a verb that could be rebound.
+        await this.deps.enterExecute(userId, {
+          modusId: TRAINING_MODUS_ID,
+          aditus: {},
+          browsePageIndex: 0,
+          ...entry,
+        })
+        ack()
+        return
+
       case '/arm':
         if (this.deps.arm) {
           this.deps.arm(userId, chatId)
@@ -306,6 +340,61 @@ export class CommandRouter {
       case '/help':
         await this.deps.sendMessage(chatId, COPY.command.help)
         return
+
+      case '/collect': {
+        if (!this.deps.collectStatus || !this.deps.setCollecting) {
+          await this.deps.sendMessage(chatId, COPY.command.unknown)
+          return
+        }
+        const arg = text.replace(/^\/collect(?:@\S+)?\s*/i, '').trim().toLowerCase()
+        if (arg === '') {
+          await this.deps.sendMessage(chatId, await this.deps.collectStatus(userId))
+          ack()
+          return
+        }
+        if (arg !== 'on' && arg !== 'off') {
+          await this.deps.sendMessage(chatId, COPY.command.collectUsage)
+          ack()
+          return
+        }
+        await this.deps.sendMessage(chatId, await this.deps.setCollecting(userId, arg === 'on'))
+        ack()
+        return
+      }
+
+      case '/dataset': {
+        if (!this.deps.datasetStatus) {
+          await this.deps.sendMessage(chatId, COPY.command.unknown)
+          return
+        }
+        const rest = text.replace(/^\/dataset(?:@\S+)?\s*/i, '').trim()
+        if (rest === '') {
+          await this.deps.sendMessage(chatId, await this.deps.datasetStatus(userId))
+          ack()
+          return
+        }
+        const [sub, ...nameParts] = rest.split(/\s+/)
+        const name = nameParts.join(' ')
+        const subcommand = sub.toLowerCase()
+        if (subcommand === 'list' && this.deps.datasetList) {
+          await this.deps.sendMessage(chatId, await this.deps.datasetList(userId))
+          ack()
+          return
+        }
+        if (subcommand === 'use' && name && this.deps.datasetUse) {
+          await this.deps.sendMessage(chatId, await this.deps.datasetUse(userId, name))
+          ack()
+          return
+        }
+        if (subcommand === 'new' && name && this.deps.datasetNew) {
+          await this.deps.sendMessage(chatId, await this.deps.datasetNew(userId, name))
+          ack()
+          return
+        }
+        await this.deps.sendMessage(chatId, COPY.command.datasetUsage)
+        ack()
+        return
+      }
 
       default:
         // Not ours to answer unless we were addressed — see `silentOnUnknown`.

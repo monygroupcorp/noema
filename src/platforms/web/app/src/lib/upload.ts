@@ -1,4 +1,5 @@
 import { api } from './api';
+import { isHeicFile } from './fileIngest';
 
 /**
  * How many uploads are allowed in flight at once.
@@ -10,10 +11,33 @@ import { api } from './api';
  */
 export const UPLOAD_CONCURRENCY = 4;
 
+const HEIC_NAME_RE = /\.(heic|heif)$/i;
+const TYPE_BY_EXT: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+
+/**
+ * A HEIC/HEIF straight off an iPhone, re-encoded to a JPEG `File` storage will actually sign.
+ * The one place this runs: every upload path (dataset, moodboard, avatar/banner) calls
+ * `uploadAsset`, so converting here covers all three without each needing its own copy of this.
+ * `heic2any` is dynamically imported so a batch with no HEIC in it never pays for the library.
+ */
+async function toUploadableFile(file: File): Promise<File> {
+  if (!isHeicFile(file)) {
+    // A dropped file the browser sniffed no type for passes the picker on its extension alone;
+    // signed as-is it would carry an empty contentType, which storage refuses.
+    const sniffed = !file.type && TYPE_BY_EXT[file.name.split('.').pop()?.toLowerCase() ?? ''];
+    return sniffed ? new File([file], file.name, { type: sniffed, lastModified: file.lastModified }) : file;
+  }
+  const heic2any = (await import('heic2any')).default;
+  const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
+  const blob = Array.isArray(converted) ? converted[0] : converted;
+  return new File([blob], file.name.replace(HEIC_NAME_RE, '.jpg'), { type: 'image/jpeg' });
+}
+
 /** Upload one file through the signed-PUT path and return its permanent public URL. */
 export async function uploadAsset(file: File): Promise<string> {
-  const { signedUrl, permanentUrl } = await api.signUpload({ filename: file.name, contentType: file.type });
-  const put = await fetch(signedUrl, { method: 'PUT', headers: { 'content-type': file.type }, body: file });
+  const toSend = await toUploadableFile(file);
+  const { signedUrl, permanentUrl } = await api.signUpload({ filename: toSend.name, contentType: toSend.type, size: toSend.size });
+  const put = await fetch(signedUrl, { method: 'PUT', headers: { 'content-type': toSend.type }, body: toSend });
   if (!put.ok) throw new Error(`upload failed (${put.status})`);
   return permanentUrl;
 }
@@ -23,6 +47,9 @@ export interface BatchResult<O> {
   ok: O[];
   /** The index of each item that threw, in input order. */
   failedIndexes: number[];
+  /** Why each of `failedIndexes` failed, in the same order — a caller naming a rejected file
+   *  needs a reason beside it, not just the fact that it failed (D-62). */
+  failureReasons: string[];
 }
 
 /**
@@ -42,7 +69,7 @@ export async function runBatch<I, O>(
   opts: { concurrency?: number; onState?: (index: number, state: 'running' | 'done' | 'failed') => void } = {},
 ): Promise<BatchResult<O>> {
   const limit = Math.max(1, Math.trunc(opts.concurrency ?? UPLOAD_CONCURRENCY));
-  const done = new Array<{ ok: true; value: O } | { ok: false }>(items.length);
+  const done = new Array<{ ok: true; value: O } | { ok: false; reason: string }>(items.length);
   let next = 0;
 
   async function worker(): Promise<void> {
@@ -53,10 +80,11 @@ export async function runBatch<I, O>(
       try {
         done[i] = { ok: true, value: await work(items[i], i) };
         opts.onState?.(i, 'done');
-      } catch {
-        // Swallowed on purpose: one item's failure is reported through `failedIndexes` and must
-        // not reject the pool, which would abandon whatever is still in flight beside it.
-        done[i] = { ok: false };
+      } catch (e) {
+        // The rejection itself is kept (not swallowed) so the caller can name WHY, not just
+        // that it failed — but it must not reject the pool, which would abandon whatever is
+        // still in flight beside it, so each item still settles independently.
+        done[i] = { ok: false, reason: e instanceof Error ? e.message : String(e) };
         opts.onState?.(i, 'failed');
       }
     }
@@ -66,6 +94,7 @@ export async function runBatch<I, O>(
 
   const ok: O[] = [];
   const failedIndexes: number[] = [];
-  done.forEach((r, i) => { if (r?.ok) ok.push(r.value); else failedIndexes.push(i); });
-  return { ok, failedIndexes };
+  const failureReasons: string[] = [];
+  done.forEach((r, i) => { if (r?.ok) ok.push(r.value); else { failedIndexes.push(i); failureReasons.push(r.reason); } });
+  return { ok, failedIndexes, failureReasons };
 }

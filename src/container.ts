@@ -49,6 +49,8 @@ import { MongoModorum } from './crystal/MongoModorum.js'
 import { MongoFundamentorum } from './crystal/MongoFundamentorum.js'
 import { MongoSignorum } from './crystal/MongoSignorum.js'
 import { MongoRedituum } from './crystal/MongoRedituum.js'
+import { MongoProMonthlySubscriptions } from './crystal/MongoProMonthlySubscriptions.js'
+import type { ProMonthlySubscriptionStore } from './api/webhooks/stripeProMonthlyWebhook.js'
 import { MongoMerces } from './crystal/MongoMerces.js'
 import type { Mercedum } from './types/merces.js'
 import { MongoTripwireBandStore } from './crystal/MongoTripwireBand.js'
@@ -122,13 +124,20 @@ import { MongoColloquium } from './crystal/MongoColloquium.js'
 import { MongoDictum } from './crystal/MongoDictum.js'
 import { MongoQuerela } from './crystal/MongoQuerela.js'
 import { gateDispatch } from './crystal/useTerms.js'
+import { licenseUseTerms } from './crystal/modelLicense.js'
 import type { AuctorKey } from './flow/types.js'
 import { ownerKeyOf } from './crystal/ownerKey.js'
 import { MongoMemoria } from './crystal/MongoMemoria.js'
 import { MongoPartnerRequest } from './crystal/MongoPartnerRequest.js'
 import type { PartnerRequestStore } from './types/partnerRequest.js'
 import { MongoPartner } from './crystal/MongoPartner.js'
+import { MongoPartnerContract } from './crystal/MongoPartnerContract.js'
+import { MongoPartnerUsage } from './crystal/MongoPartnerUsage.js'
+import { MongoPartnerInvoice } from './crystal/MongoPartnerInvoice.js'
 import type { PartnerStore } from './types/partner.js'
+import type { PartnerContractStore } from './types/partnerContract.js'
+import type { PartnerUsageStore } from './types/partnerUsage.js'
+import type { PartnerInvoiceStore } from './types/partnerInvoice.js'
 import { CollectioCursor } from './crystal/CollectioCursor.js'
 import { CompositusCursor } from './crystal/CompositusCursor.js'
 import { ArcanumIssuer } from './ledger/ArcanumIssuer.js'
@@ -159,6 +168,9 @@ export interface Ring {
   signorum: Signorum
   /** USD revenue book (ADR-0013) — the second ledger, distinct from `signorum` (credits). */
   redituum: Redituum
+  /** Pro Monthly subscription registry (Option B, card fkhqv3) — maps a Stripe subscription to
+   *  its anima; `signorum` stays the money ledger, this is only the activation/cancel state. */
+  proMonthlySubscriptions: ProMonthlySubscriptionStore
   /** Payee-payout book (ADR-0013 §4c) — money OUT, per-payee, gated at the $600 line. */
   mercedum: Mercedum
   /** Conditional-license revenue tripwire's persisted band (edge-triggered across restarts). */
@@ -202,6 +214,12 @@ export interface Ring {
   partnerRequests: PartnerRequestStore
   /** Approved B2B partners (an ordinary Anima that has been approved) — see types/partner.ts. */
   partners: PartnerStore
+  /** Signatures on the B2B API Customer Agreement — see types/partnerContract.ts. */
+  partnerContracts: PartnerContractStore
+  /** The B2B meter: one row per API call made on a partner key — see types/partnerUsage.ts. */
+  partnerUsage: PartnerUsageStore
+  /** B2B invoices, drawn from the meter — see types/partnerInvoice.ts. */
+  partnerInvoices: PartnerInvoiceStore
   fundamentorum: import('./types/fundamentum.js').Fundamentorum
   cursorum: Cursorum
   completor: IActumCompletor
@@ -401,6 +419,9 @@ export interface ContainerConfig {
   memoriaeCollection?: string
   partnerRequestsCollection?: string
   partnersCollection?: string
+  partnerContractsCollection?: string
+  partnerUsageCollection?: string
+  partnerInvoicesCollection?: string
   /** Collection name for materiae — default 'materiae' */
   materiaCollection?: string
   /** Collection name for hospitia (identity-bearing hosting metadata) — default 'hospitia' */
@@ -501,6 +522,10 @@ export function createContainer(mongo: MongoClient, config: ContainerConfig): Ri
   // are created centrally in ensureIndexes(). See src/types/reditus.ts.
   const redituum = new MongoRedituum(db.collection(config.reditusCollection ?? 'reditus'))
 
+  // Pro Monthly subscription registry (Option B, card fkhqv3) — maps a Stripe subscription id
+  // to its anima; indexes ensured at wiring time (index.ts), mirroring linkTokens/mandata.
+  const proMonthlySubscriptions = new MongoProMonthlySubscriptions(db.collection('pro_monthly_subscriptions'))
+
   // Payee-payout book (ADR-0013 §4c) — money OUT to a person (agent cut / royalty / referral),
   // per-payee/per-year, gated at the $600 reporting line. Indexes in ensureIndexes().
   const mercedum = new MongoMerces(db.collection(config.mercesCollection ?? 'mercedes'))
@@ -553,6 +578,9 @@ export function createContainer(mongo: MongoClient, config: ContainerConfig): Ri
   const memoriae = new MongoMemoria(db.collection(config.memoriaeCollection ?? 'memoriae'))
   const partnerRequests = new MongoPartnerRequest(db.collection(config.partnerRequestsCollection ?? 'partnerRequests'))
   const partners = new MongoPartner(db.collection(config.partnersCollection ?? 'partners'))
+  const partnerContracts = new MongoPartnerContract(db.collection(config.partnerContractsCollection ?? 'partnerContracts'))
+  const partnerUsage = new MongoPartnerUsage(db.collection(config.partnerUsageCollection ?? 'partnerUsage'))
+  const partnerInvoices = new MongoPartnerInvoice(db.collection(config.partnerInvoicesCollection ?? 'partnerInvoices'))
 
   const materiaCol: Collection = db.collection(config.materiaCollection ?? 'materiae')
   const materiae = config.materiae ?? new MongoMateria(materiaCol)
@@ -886,6 +914,10 @@ export function createContainer(mongo: MongoClient, config: ContainerConfig): Ri
     modorum,
     editiones,
     hospitia,
+    // Stamps `/me/activity`'s dispatch index terminal on every rail (webhook, sync cursor,
+    // the expiry reaper, the warm-pod line, owner cancel) — not just the webhook, which used
+    // to be the only caller that retired this row.
+    actumIndex,
   })
   const arcanumLeafCol = db.collection(config.arcanumLeavesCollection ?? 'arcanum_leaves')
   const arcanumNullifiersCol = db.collection(config.arcanumNullifiersCollection ?? 'arcanum_nullifiers')
@@ -934,8 +966,12 @@ export function createContainer(mongo: MongoClient, config: ContainerConfig): Ri
   // mid-collection gets no further pieces, and a collection fired before the terms existed
   // dispatches none for a funder who has not accepted them. A refused piece throws before it is
   // initiated, so it is booked as a failed piece (not held for later) and charged nothing.
+  // Weight-derived terms (noema/minimax-h3-terms-from-weights): a piece's licence obligation
+  // comes from what its flow's `intellae` binds, same store every other run-entry gate reads.
+  const collectioIntellae = new MongoIntella(db.collection('intellae'))
   const collectioDispatch = gateDispatch(sharedDispatch, {
     find: (id) => modorum.find(id),
+    findIntellaUseTerms: async (id) => licenseUseTerms((await collectioIntellae.find(id))?.license),
     accepted: async (by) => (await config.consuetudinum?.resolveGeneratio(by as AuctorKey))?.termsAccepted,
     strikes: (by, termsId) => querelae.countViolations(ownerKeyOf(by as AuctorKey), termsId),
   })
@@ -945,10 +981,11 @@ export function createContainer(mongo: MongoClient, config: ContainerConfig): Ri
   const collectioCursor = new CollectioCursor(collectioDispatch, collectiones, actorum, { reviewEnabled: true })
 
   return {
-    actorum, modorum, signorum, redituum, mercedum, tripwireBand, animae, personae, issuers, legati, x402Log, sponsiones, vestigiorum, modos,
+    actorum, modorum, signorum, redituum, proMonthlySubscriptions, mercedum, tripwireBand, animae, personae, issuers, legati, x402Log, sponsiones, vestigiorum, modos,
     mandatores, corpora, collectiones, datasets, museSessions, editiones, publicationAdapters, sodalitates, provinciae, tabulae, testimonia,
     deposita, solutiones, petitiones, scholia,
     colloquia, dicta, querelae, memoriae, partnerRequests, partners,
+    partnerContracts, partnerUsage, partnerInvoices,
     cursorum, completor, inceptor, arcanumIssuer,
     arcanumTree, arcanumVerifier, bursarium, ceremonia,
     materiae, hospitia, actumIndex, deployments,

@@ -57,6 +57,7 @@ function makeDeps(overrides: Partial<ExecuteFlowDeps> = {}): ExecuteFlowDeps {
       earningTotals: async () => [],
       listEarnings: async () => ({ entries: [] }),
       settle: async () => {},
+      lockedBalance: async () => { throw new Error('not implemented') },
       sessionBudget: async () => { throw new Error('not implemented') },
       reserve: async () => { throw new Error('not implemented') },
       findByTestis: async () => { throw new Error('not implemented') },
@@ -317,6 +318,7 @@ test('CONFIGURE + form, balance insufficient returns Detail step with top-up act
       earningTotals: async () => [],
       listEarnings: async () => ({ entries: [] }),
       settle: async () => {},
+      lockedBalance: async () => { throw new Error('not implemented') },
       sessionBudget: async () => { throw new Error('not implemented') },
       reserve: async () => { throw new Error('not implemented') },
       findByTestis: async () => { throw new Error('not implemented') },
@@ -442,6 +444,26 @@ test('a failed run lands on CONFIGURE: Try again re-submits the same aditus, ✕
   assertStep(retry)
   assert.equal(retry.primitives[0].kind, 'Result')
   assert.deepEqual(initiated, [{ prompt: 'a cat' }])
+})
+
+test('a training failure at step 0 lands on CONFIGURE with no Try again button', async () => {
+  const flow = new ExecuteFlow(makeDeps())
+  const ctx = makeCtx({
+    state: { step: 'AWAITING_COMPLETION', modusId: 'mod-1', aditus: { prompt: 'a cat' }, actumId: 'actum-1', browsePageIndex: 0 },
+    pendingActumId: 'actum-1',
+  })
+
+  const failed = await flow.handleCompletion(ctx, {
+    kind: 'failed',
+    error: 'aitoolkit training error at step 0: cuDNN error: CUDNN_STATUS_NOT_INITIALIZED',
+  })
+  assertStep(failed)
+  const card = failed.primitives[0]
+  assert.equal(card.kind, 'Detail')
+  if (card.kind === 'Detail') {
+    assert.deepEqual(card.actions.map(a => a.id), ['cancel'], 'no Try again — the identical retry fails the same way')
+    assert.match(card.content, /will not succeed by retrying/i)
+  }
 })
 
 test('SELECT_CATEGORY + a stray message re-asks WITH the categories (never an empty keyboard)', async () => {
@@ -1002,6 +1024,36 @@ test('hot entry, a required field missing → gap-fill prompt (no card), then su
   assert.ok(p2.kind === 'Result' || p2.kind === 'Stream', `expected submit, got ${p2.kind}`)
 })
 
+test('gap-fill: a photo landing on a field with no image Porta re-asks instead of crashing', async () => {
+  // Mirrors modus.aitoolkit-training's shape: a required text field, then a required
+  // int field, with NO image Porta anywhere — exactly the flow a bare photo reply
+  // crashed in production (noema/training-dies-at-step-zero-on-cudnn): "aditus: field
+  // \"steps\" must be an integer, got \"<telegram file url>\"", thrown out to the
+  // generic failure handler on every subsequent photo.
+  const modus = makeModus({
+    aditus: {
+      prompt: { type: 'text', required: true, description: 'The prompt' },
+      steps: { type: 'int', required: true, description: 'Training steps' },
+    },
+  })
+  const flow = new ExecuteFlow(depsFor(modus))
+  const ctx = makeCtx({ state: { modusId: 'mod-1', step: 'CONFIGURE', aditus: { prompt: 'a cat' }, browsePageIndex: 0 } })
+
+  const result = await flow.handle(ctx, { kind: 'prompt', text: 'https://api.telegram.org/file/bot123/photo.jpg' })
+  assertStep(result)
+  const p = result.primitives[0]
+  assert.equal(p.kind, 'Prompt')
+  if (p.kind === 'Prompt') assert.match(p.label, /doesn't take a photo/)
+
+  // The bad reply never fills the field, so a real answer still works right after.
+  const state = ctx.state as { aditus: Record<string, unknown> }
+  assert.equal(state.aditus.steps, undefined)
+  const retry = await flow.handle(ctx, { kind: 'prompt', text: '500' })
+  assertStep(retry)
+  const p2 = retry.primitives[0]
+  assert.ok(p2.kind === 'Result' || p2.kind === 'Stream', `expected submit after a good reply, got ${p2.kind}`)
+})
+
 test('execute gating: a:execute with a required field empty does NOT submit (validation rejects)', async () => {
   const flow = new ExecuteFlow(depsFor(makeCardModus()))
   const ctx = makeCtx({ state: { modusId: 'mod-1', aditus: {}, browsePageIndex: 0 } })
@@ -1297,6 +1349,64 @@ test('routing: an undeclared decompose key cannot turn an incremental pass into 
   assert.equal('redo' in at, false, 'the declared port stays absent — the pass is incremental')
   assert.equal('Redo' in at, false)
   assert.equal('force' in at, false)
+})
+
+// ── Licence-terms acceptance, taken right here in chat (noema/minimax-h3-report-anywhere) ──
+//
+// `deps.useTerms.accept` lets a chat surface (Telegram, Discord, …) record the click-through
+// itself, so a caster with no linked web account can agree and run in one exchange rather than
+// being sent to a web account that may not exist for them. These pin the Detail's Accept
+// action, the resubmit it triggers, and the no-`accept`-wired fallback that still sends people
+// to the web exactly as before.
+
+test('terms required + accept wired: Detail offers Accept; tapping it records acceptance and resubmits', async () => {
+  const accepts: Array<{ identity: unknown; termsId: string }> = []
+  let accepted: Record<string, { versio: string; acceptedAt: number }> | undefined
+  const modus = makeModus({ useTerms: ['minimax-h3'] })
+  const deps = makeDeps({
+    modorum: { find: async () => modus, register: async () => {}, update: async () => { throw new Error('not implemented') }, list: async () => [] },
+    useTerms: {
+      accepted: async () => accepted,
+      strikes: async () => 0,
+      accept: async (identity, termsId) => {
+        accepts.push({ identity, termsId })
+        accepted = { [termsId]: { versio: '2026-11-14', acceptedAt: Date.now() } }
+      },
+    },
+  })
+  const flow = new ExecuteFlow(deps)
+  const ctx = makeCtx({ state: { modusId: 'mod-1', step: 'CONFIGURE', aditus: { prompt: 'a cat' }, browsePageIndex: 0 } })
+
+  const step = await flow.enter(ctx)
+  assertStep(step)
+  const detail = step.primitives[0]
+  assert.equal(detail.kind, 'Detail')
+  if (detail.kind !== 'Detail') return
+  assert.ok(detail.actions.some(a => a.id === 'accept_terms'), 'an Accept action is offered')
+  assert.match(detail.content, /Tap Accept/)
+
+  const result = await flow.handle(ctx, { kind: 'action', actionId: 'accept_terms' })
+  assertStep(result)
+  assert.deepEqual(accepts, [{ identity: ctx.identity, termsId: 'minimax-h3' }])
+  assert.equal(result.primitives[0].kind, 'Result', 'the accepted run resubmits and completes')
+})
+
+test('terms required with no accept wired: Detail has no Accept action, and still points to the web', async () => {
+  const modus = makeModus({ useTerms: ['minimax-h3'] })
+  const deps = makeDeps({
+    modorum: { find: async () => modus, register: async () => {}, update: async () => { throw new Error('not implemented') }, list: async () => [] },
+    useTerms: { accepted: async () => undefined, strikes: async () => 0 },
+  })
+  const flow = new ExecuteFlow(deps)
+  const ctx = makeCtx({ state: { modusId: 'mod-1', step: 'CONFIGURE', aditus: { prompt: 'a cat' }, browsePageIndex: 0 } })
+
+  const step = await flow.enter(ctx)
+  assertStep(step)
+  const detail = step.primitives[0]
+  assert.equal(detail.kind, 'Detail')
+  if (detail.kind !== 'Detail') return
+  assert.ok(!detail.actions.some(a => a.id === 'accept_terms'), 'no Accept action with no accept() wired')
+  assert.match(detail.content, /starting this flow once on/)
 })
 
 // A private run's output is a `noema-private://` marker, not a URL. The result step classifies

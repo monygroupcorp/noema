@@ -51,6 +51,12 @@ const LICENSE_COMMERCIAL: Record<string, CommercialVerdict> = {
                                   // request (see LICENCE_GRANTS), so the CANONICAL H3 seeds carry
                                   // an explicit commercialUse:'yes'. This entry governs THIRD-PARTY
                                   // imports, which our grant does not cover — keep it 'no'.
+  'qwen-research': 'no',          // Qwen-Image-2.1 — Alibaba's Qwen Research License Agreement:
+                                  // non-commercial only without a separate commercial grant.
+                                  // Mony Group requested one from Alibaba on 2026-11-17; no reply
+                                  // as of 2026-11-21 (noema/qwen-licence-reply-from-alibaba,
+                                  // follow-up due 2026-12-01). No LICENCE_GRANTS entry exists —
+                                  // add one (minimax-h3 pattern) if/when Alibaba grants it.
   'stability-community': 'conditional',  // SD3/3.5, SDXL-Turbo — revenue/entity thresholds; verify
   'krea-community': 'conditional',       // Krea 2 Community — commercial only for entities <$1M revenue
   'unknown': 'unknown',
@@ -137,6 +143,17 @@ export interface GrantSafeguards {
 
 /** A process that runs neither safeguard. The default wherever a caller does not say. */
 export const NO_SAFEGUARDS: GrantSafeguards = Object.freeze({ strikes: false, termsGate: false })
+
+/**
+ * The flow-down useTerms id a licence's conditional grant requires, or undefined when `license`
+ * carries no grant — nothing to bind. The single mapping `requiredUseTerms`'s weight-derived path
+ * (`useTerms.ts`) resolves an `Intella.license` through, so a weight loaded under a grant-bound
+ * licence binds its caller to the grant's terms wherever that weight is found in a flow's
+ * `intellae`, not only where a flow remembers to declare `useTerms` itself.
+ */
+export function licenseUseTerms(license: string | undefined): string | undefined {
+  return license ? LICENCE_GRANTS[license]?.useTerms : undefined
+}
 
 /**
  * True unless `license` is held by a conditional grant whose conditions are not live. A licence
@@ -278,6 +295,7 @@ const BASE_TABLE: Array<{ test: (t: string) => boolean; familia: string | null; 
   { test: (t) => t.includes('chroma'), familia: 'chroma', license: 'apache-2.0' },
   { test: (t) => t.includes('krea'), familia: 'krea2', license: 'krea-community' },
   { test: (t) => t.includes('z-image') || t.includes('zimage') || t.includes('z image'), familia: 'zimage', license: 'apache-2.0' },
+  { test: (t) => t.includes('qwen-image') || t.includes('qwen_image') || t.includes('qwen image'), familia: 'qwen-image-2-1', license: 'qwen-research' },
   // SD 2.x / SD 3.x — real models, but NO base flow yet → not importable (familia null).
   { test: (t) => t.includes('sd3') || t.includes('sd 3') || t.includes('sd2') || t.includes('sd 2'), familia: null, license: 'stability-community' },
 ]

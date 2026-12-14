@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { AppShell } from '../shell/AppShell';
+import { useDoorHere } from '../shell/AccountGate';
 import {
   api, SecretsUnavailableError, SECRET_PROVIDERS, SECRET_PROVIDER_LABEL,
   type Appearance, type SecretProvider, type Purse,
@@ -8,17 +9,10 @@ import {
 import { useIdentity } from '../state/identity';
 import { useSession } from '../state/session';
 import { connectWallet } from '../lib/wallet';
-import { doorPath } from '../lib/entry';
+import { uploadAsset } from '../lib/upload';
+import { partitionUploadable, rejectedFilesNote, UPLOADABLE_IMAGE_ACCEPT } from '../lib/fileIngest';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-// Upload a file to R2 via the signed-PUT path, return its permanent public URL.
-async function uploadAsset(file: File): Promise<string> {
-  const { signedUrl, permanentUrl } = await api.signUpload({ filename: file.name, contentType: file.type });
-  const put = await fetch(signedUrl, { method: 'PUT', headers: { 'content-type': file.type }, body: file });
-  if (!put.ok) throw new Error(`upload failed (${put.status})`);
-  return permanentUrl;
-}
 
 export function Profile() {
   const [appr, setAppr] = useState<Appearance>({ accent: '#5b8cff', look: 'clean' });
@@ -234,16 +228,14 @@ function daysUntil(iso?: string): number | null {
 // deep link → the bot re-points your Telegram persona at this account. Both then let you
 // log straight in from the sign-in screen (wallet sig / bot `/recover` code).
 function BackupRecovery({ signedIn }: { signedIn: boolean }) {
-  // Where the door hands this visitor back once their session is live.
-  const { pathname, search } = useLocation();
-  const here = pathname + search;
+  const door = useDoorHere();
   const anyLinked = signedIn;
   return (
     <>
       <div className="sectionhead" id="profile-backup">Account backup &amp; recovery</div>
       {!anyLinked ? (
         <div className="sub">
-          <Link to={doorPath(here)}>Sign in</Link> to a username account to add a wallet or Telegram backup
+          <Link to={door}>Sign in</Link> to a username account to add a wallet or Telegram backup
           — it’s how you get back in if you forget your password. There’s no email reset.
         </div>
       ) : (
@@ -462,6 +454,9 @@ function AssetSlot({ label, url, onUploaded, onError, className, style }: {
   const [busy, setBusy] = useState(false);
   async function pick(file?: File) {
     if (!file) return;
+    // Same gate as the dataset pickers: a GIF or an SVG is an image, but storage never signs it.
+    const note = rejectedFilesNote(partitionUploadable([file]).rejected);
+    if (note) { onError(note); return; }
     setBusy(true);
     try { onUploaded(await uploadAsset(file)); }
     catch (e) { onError(msg(e)); }
@@ -478,7 +473,7 @@ function AssetSlot({ label, url, onUploaded, onError, className, style }: {
       onClick={() => inputRef.current?.click()}
     >
       {!url && <><span className="assetslot-l">{label}</span><span className="assetslot-h">{busy ? 'Uploading…' : 'Click to upload'}</span></>}
-      <input ref={inputRef} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <input ref={inputRef} type="file" accept={UPLOADABLE_IMAGE_ACCEPT} hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
     </button>
   );
 }

@@ -6,6 +6,7 @@ import type { Vestigiorum } from '../../types/vestigium.js'
 import type { Modorum } from '../../types/modus.js'
 import type { MateriaStore } from '../../types/materia.js'
 import type { ActumIndexStore } from '../../types/actumIndex.js'
+import type { PartnerUsageStore } from '../../types/partnerUsage.js'
 import { projectExitus } from '../../execution/projectExitus.js'
 import { privateMarker } from '../../crystal/MediaFetcher.js'
 
@@ -41,10 +42,15 @@ export interface ExecutionWebhookDeps {
   /** Optional: studio store — merges `executio.modelsInstalled` reports into
    *  `Materia.installedModels` so the bulletin Mod • → View loadout reflects reality. */
   materiae?: MateriaStore
-  /** Optional: per-anima dispatch index. On `completus` the entry is RETAINED and stamped
-   *  settled (spend history for `GET /v1/me/runs`); on `fractus` it is removed. Either way
-   *  `/status` YOUR GENS shows only in-flight work (buildGens filters to nascens|agens). */
+  /** Optional: per-anima dispatch index. `completor.complete()`/`fail()` (below) stamp the
+   *  row terminal themselves; this webhook only reads it, as the identity fallback for a run
+   *  `flowRouter` has no FlowContext for (`findByActumId`, see below). */
   actumIndex?: ActumIndexStore
+  /** Optional: the B2B meter. On `completus` the row this run's admission opened is stamped with
+   *  its units + models; on `fractus` it is voided. A no-op for runs that opened no row, which is
+   *  every run not made on a partner API key. Absent → nothing is metered (a deployment with no
+   *  B2B program wires none). */
+  partnerUsage?: Pick<PartnerUsageStore, 'settle' | 'void'>
   /** Optional: routes collection actum completions back to CollectioCursor. */
   collectioRouter?: {
     findCollectioIdForActum(actumId: string): string | null
@@ -267,22 +273,28 @@ export async function handleExecutionWebhook(
         }
       }
 
-      // Retain-on-settle (noema-026): the run terminated as `completus`, so instead of
-      // pruning the index row we STAMP it settled — it becomes durable, owner-queryable
-      // spend history (`GET /v1/me/runs`). `/status`'s buildGens still filters to
-      // nascens|agens, so the retained row never re-appears in the active view. `modus`
-      // was resolved above; impetus is the settled cost. Idempotent (webhook at-least-once).
-      // Stores without `settle` (in-memory/dev doubles) keep the old prune behaviour.
-      if (deps.actumIndex?.settle) {
-        await deps.actumIndex
+      // Retain-on-settle (noema-026) now happens inside `completor.complete()` itself — the
+      // one choke point every completion rail reaches, not just this webhook — so the index
+      // row is already stamped settled by the call above.
+
+      // The B2B meter's second half. `apiRouter` opened the row at admission, where the API key
+      // was known and the units were not; this is the other end, where the units are known and
+      // the credential is not. Keyed on the actum, which is all either end shares.
+      //
+      // A no-op for every run that is not a partner run — the store returns without writing when
+      // no row exists, and the webhook has no way (and no need) to know which runs those are.
+      // Swallowed: a meter write must never turn a completed run into a failed webhook delivery,
+      // which Stripe-like at-least-once retries would then replay against a settled ledger.
+      if (deps.partnerUsage) {
+        await deps.partnerUsage
           .settle(actum.id, {
             settledAt: completed.completum ?? new Date(),
             impetus: completed.impetus.toString(),
             modusLabel: modus?.nomen ?? actum.modusId,
+            models: (modus?.intellae ?? []).map(i => i.id),
+            ...(completed.duratio !== undefined ? { durationMs: completed.duratio } : {}),
           })
           .catch(() => {})
-      } else if (deps.actumIndex) {
-        await deps.actumIndex.remove(actum.id).catch(() => {})
       }
 
       return { status: 200, body: { success: true } }
@@ -303,9 +315,14 @@ export async function handleExecutionWebhook(
         await deps.compositusRouter.onStepComplete(actum.compositum.parentId, actum, false)
       }
 
-      // A `fractus` run is a failure (signa released, no charge) — NOT spend — so it is
-      // pruned, never retained as settled history (noema-026: spend view is completus-only).
-      if (deps.actumIndex) await deps.actumIndex.remove(actum.id).catch(() => {})
+      // Retain-on-release mirrors retain-on-settle above: `completor.fail()` already
+      // stamped the index row released.
+
+      // The meter VOIDS rather than prunes. Its question is "what did this key do", not "what did
+      // this account spend": a customer reconciling an invoice is entitled to see the calls that
+      // were made and not billed, and a call that silently vanished is the one a dispute is about.
+      // `sumPeriod` counts settled rows only, so a void costs nothing.
+      if (deps.partnerUsage) await deps.partnerUsage.void(actum.id, new Date()).catch(() => {})
 
       return { status: 200, body: { success: true } }
     }

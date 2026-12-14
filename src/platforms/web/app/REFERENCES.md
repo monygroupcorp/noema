@@ -100,7 +100,7 @@ are permanent: never reused, never renumbered, so a citation in a past critique 
 |---|---|---|---|---|
 | REF-1 | `/`, `/landing` | Landing | Krea's landing page | A generation product's front door: the artifact carries the page, and the first action is *make something*, not *read about it*. |
 | REF-2 | `/pricing` | Pricing | Replicate's pricing page | Credits that buy variable-cost runs — the hard part is making "what will this cost me" answerable before purchase. |
-| REF-3 | `/about`, `/features`, `/legal/privacy`, `/legal/cookies`, `/legal/terms`, `/legal/minimax-h3-license` | Doc | Stripe's documentation pages | Long prose a person actually finishes: measure, headings that survive scanning, and no marketing in the middle of a legal sentence. |
+| REF-3 | `/about`, `/features`, `/legal/privacy`, `/legal/cookies`, `/legal/terms`, `/legal/minimax-h3-license`, `/legal/api-terms` | Doc | Stripe's documentation pages | Long prose a person actually finishes: measure, headings that survive scanning, and no marketing in the middle of a legal sentence. |
 | REF-4 | `/blog`, `/blog/:slug` | Blog, BlogPost | Replicate's docs guides index | A guide index where each entry states what you will be able to do after reading it. |
 | REF-5 | `/partners` | RequestDemo | Stripe's contact-sales form | A qualification form that asks the fewest questions that route the request. |
 | REF-6 | `/onboard` | Onboard | Google's account chooser | Adding and switching between identities without losing where you were going. |
@@ -125,6 +125,7 @@ are permanent: never reused, never renumbered, so a citation in a past critique 
 | REF-15 | `/run` | Run | Replicate's model run tab | Inputs on one side, output on the other, and the cost of pressing the button visible before it is pressed. |
 | REF-16 | `/card` | Card | Replicate's model page | A model's description and its run panel on the same screen, so reading about it and using it are not two destinations. |
 | REF-17 | `/catalog` | Catalog | Civitai's model browse | Filtering a large model library by the things people actually filter by, with the result count always visible. |
+| REF-42 | `/examples` | Examples | **unnamed** | New this session (`noema/examples-of-our-own`) — the curated set itself is still empty pending real noema-generated media, and rth has not yet seen or ruled on the screen; naming a comparison app before the job has been looked at would be invented, not earned. |
 | REF-18 | `/models` | Shelf ("Model shelf") | Hugging Face's "your models" list | Your own artifacts, including the ones that are private, unfinished, or failed. |
 | REF-19 | `/canvas` | Canvas | ComfyUI's graph | A node graph for users who arrive already fluent in one — this product's users disproportionately do. |
 
@@ -167,7 +168,7 @@ are permanent: never reused, never renumbered, so a citation in a past critique 
 | ID | Route | Screen | Reference | The reference is the reference **for** |
 |---|---|---|---|---|
 | REF-39 | `/admin/review` | Review | YouTube Studio's held-comments queue | A moderation queue worked one item at a time, where the reviewer can always see why an item is here. Carries `noema/moderation-visibility`. |
-| REF-40 | `/admin`, `/admin/partner-requests` | AdminWorkspace, AdminPartnerRequests | Linear's triage inbox | An operator queue: what arrived, what it needs, and one keystroke per decision. |
+| REF-40 | `/admin`, `/admin/partner-requests`, `/admin/reports` | AdminWorkspace, AdminPartnerRequests, AdminReports | Linear's triage inbox | An operator queue: what arrived, what it needs, and one keystroke per decision. Carries `noema/minimax-h3-violation-takedown`. |
 
 ### 1.8 Not screens
 

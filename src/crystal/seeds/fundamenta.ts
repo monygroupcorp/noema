@@ -257,6 +257,120 @@ export const FUNDAMENTUM_FLUX2_KLEIN_4B_COMFYUI: Fundamentum = {
 }
 
 /**
+ * MOSS-Image · ComfyUI — the 5B MOSS-Image DiT stack (Apache-2.0): diffusion model + Qwen3.5-9B
+ * text encoder + a small FLUX.2 VAE, all shared between the t2i and edit flows (the edit flow
+ * adds its own LoRA via `Essentia.intellae`, same split as the minimax-h3 fundament above).
+ *
+ * `comfyRef` IS LOAD-BEARING, same caveat as every other ComfyUI fundament here: MOSS-Image's
+ * loaders only exist from comfyanonymous/ComfyUI#17095 (merged 2026-10-16) and the edit LoRA's
+ * `TextEncodeMOSSImageEdit` node from #17296 (merged 2026-10-22) onward. v0.46.0 is the newest
+ * tagged release at the time this was added and contains both (verified by commit ancestry);
+ * drop it and the pod boots healthy with no MOSS-Image nodes in it. UNVERIFIED on a real pod —
+ * no GPU run has exercised this fundament yet (AGENTS.md: real gen correctness is a staging
+ * concern, never claimed from a hermetic run).
+ */
+export const FUNDAMENTUM_MOSS_IMAGE_COMFYUI: Fundamentum = {
+  id: 'moss-image-comfyui',
+  nomen: 'MOSS-Image · ComfyUI',
+  versio: '1.0.0',
+  contentHash: '',
+  imageId: 'runpod/pytorch',
+  imageVersion: '2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04',
+  runtime: 'ComfyUI',
+  comfyRef: 'v0.46.0',
+  intellae: [
+    { id: 'intella.moss-image-sft',          role: 'unet' },
+    { id: 'intella.qwen3-9b-moss-image',     role: 'clip' },
+    { id: 'intella.moss-image-vae',          role: 'vae' },
+  ],
+  vramGb: 24,
+  canonica: true,
+  natum: new Date('2026-11-21'),
+  mutatum: new Date('2026-11-21'),
+}
+
+/**
+ * Ming-Image 0.2 Design-Layer · ComfyUI — the 6B Ming-Image DiT stack (inclusionAI/Ant Group,
+ * MIT), its own text encoder (Ling-mini 2.0) + dedicated VAE, all int8-quantized (Comfy-Org
+ * defaults). Decomposes a flat design image into separate RGBA layers — one flow, three prompt-
+ * driven modes (general decomposition / character-rigging parts / bbox-guided object extraction).
+ *
+ * `comfyRef` IS LOAD-BEARING, same caveat as every other ComfyUI fundament here: Ming-Image's
+ * `TextEncodeMingImageEdit` conditioning node only exists in ComfyUI core from
+ * comfyanonymous/ComfyUI#16482 (merged, with a detection follow-up in #16514) onward — present in
+ * v0.37.3, reverted in v0.37.4, and stable again from v0.38.0. v0.46.0 (already pinned above for
+ * Qwen-Image-2.1 and MOSS-Image) postdates that, so it is reused here rather than pinning a new ref.
+ *
+ * vramGb is set well above the ~26GB the three weight files occupy (6.18+19.5+0.254) because
+ * activation memory for this flow scales with the REQUESTED LAYER COUNT (the model returns one
+ * composite + N layers in a single batched sample) — a high layer count on a 1024px image can
+ * push well past what the raw weights alone suggest.
+ *
+ * UNVERIFIED on a real pod, more so than its siblings: this fundament (and its workflow template,
+ * ming-image-layer-v1.json) was authored from the model's HuggingFace card + ComfyUI's published
+ * docs, not from an existing example workflow — nobody has opened this graph in ComfyUI. The
+ * loader node names (UNETLoader/CLIPLoader/VAELoader), the CLIPLoader `type` string
+ * ('ming_image'), and the empty-latent node (`EmptyMingImageLatent`, modeled by analogy with
+ * EmptyFlux2LatentImage on the sibling DiT fundaments above) are the specific unknowns — confirm
+ * each against ComfyUI v0.46.0's actual node registry (or the bundled Ming-Image template, if
+ * ComfyUI ships one) before a staging run (AGENTS.md: real gen correctness is a staging concern,
+ * never claimed from a hermetic run).
+ */
+export const FUNDAMENTUM_MING_IMAGE_LAYER_COMFYUI: Fundamentum = {
+  id: 'ming-image-0-2-design-layer-comfyui',
+  nomen: 'Ming-Image 0.2 Design-Layer · ComfyUI',
+  versio: '1.0.0',
+  contentHash: '',
+  imageId: 'runpod/pytorch',
+  imageVersion: '2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04',
+  runtime: 'ComfyUI',
+  comfyRef: 'v0.46.0',
+  intellae: [
+    { id: 'intella.ming-image-0-2-design-layer-unet', role: 'unet' },
+    { id: 'intella.ming-image-0-2-layer-text-encoder', role: 'clip' },
+    { id: 'intella.ming-image-0-2-layer-vae',          role: 'vae' },
+  ],
+  vramGb: 48,
+  canonica: true,
+  natum: new Date('2026-12-07'),
+  mutatum: new Date('2026-12-07'),
+}
+
+/**
+ * Qwen-Image-2.1 · ComfyUI — the 7B Qwen-Image-2.1 DiT stack (Alibaba, Qwen Research License):
+ * diffusion model + its own Qwen3-VL-8B text encoder + a dedicated VAE, shared between the t2i
+ * and edit flows.
+ *
+ * `comfyRef` IS LOAD-BEARING, same caveat as every other ComfyUI fundament here: Qwen-Image-2.1's
+ * `TextEncodeQwenImage21` / `QwenImage21Cache` nodes only exist from comfyanonymous/ComfyUI
+ * v0.46.1 onward (verified by commit ancestry over the tagged releases); v0.46.4 is the newest
+ * tagged release at the time this was added. Drop it and the pod boots healthy with no
+ * Qwen-Image-2.1 nodes in it. UNVERIFIED on a real pod — no GPU run through crystal has
+ * exercised this fundament yet (AGENTS.md: real gen correctness is a staging concern, never
+ * claimed from a hermetic run); rth's informal 4090 runs predate this wiring and drove ComfyUI
+ * directly, not these seeds.
+ */
+export const FUNDAMENTUM_QWEN_IMAGE_2_1_COMFYUI: Fundamentum = {
+  id: 'qwen-image-2-1-comfyui',
+  nomen: 'Qwen-Image-2.1 · ComfyUI',
+  versio: '1.0.0',
+  contentHash: '',
+  imageId: 'runpod/pytorch',
+  imageVersion: '2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04',
+  runtime: 'ComfyUI',
+  comfyRef: 'v0.46.4',
+  intellae: [
+    { id: 'intella.qwen-image-2-1-unet',      role: 'unet' },
+    { id: 'intella.qwen3vl-8b-qwen-image',    role: 'clip' },
+    { id: 'intella.qwen-image-2-1-vae',       role: 'vae' },
+  ],
+  vramGb: 24,
+  canonica: true,
+  natum: new Date('2026-11-29'),
+  mutatum: new Date('2026-11-29'),
+}
+
+/**
  * Upscale · ComfyUI — the lightest image substrate: an ESRGAN upscaler only, no checkpoint. The
  * model-only upscale flow (UpscaleModelLoader + ImageUpscaleWithModel) needs no diffusion model, so
  * this fundament carries just the 4x-UltraSharp weight and runs on a small pod.
@@ -600,6 +714,9 @@ export const CANONICAL_FUNDAMENTA: Fundamentum[] = [
   FUNDAMENTUM_FLUX2_KLEIN_4B_COMFYUI,
   FUNDAMENTUM_ZIMAGE_TURBO_COMFYUI,
   FUNDAMENTUM_KREA2_TURBO_COMFYUI,
+  FUNDAMENTUM_MOSS_IMAGE_COMFYUI,
+  FUNDAMENTUM_MING_IMAGE_LAYER_COMFYUI,
+  FUNDAMENTUM_QWEN_IMAGE_2_1_COMFYUI,
   FUNDAMENTUM_COMFYUI_BASE,
   FUNDAMENTUM_UPSCALE_COMFYUI,
   FUNDAMENTUM_QWEN_VL_VLLM,

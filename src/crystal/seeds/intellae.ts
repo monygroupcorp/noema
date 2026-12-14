@@ -495,6 +495,42 @@ export const INTELLA_QWEN3_4B_ZIMAGE: Intella = {
   natum: new Date('2026-06-26'),
 }
 
+// The Fun Union ControlNet patch for Z-Image Turbo (Alibaba PAI). One patch covers Canny, HED,
+// Depth, Pose and MLSD — the control image is preprocessed on the pod and the patch reads whichever
+// it is given, so the five control modes are one weight and not five. It loads through
+// ModelPatchLoader (models/model_patches/, NOT models/controlnet/) and applies over the base DiT via
+// QwenImageDiffsynthControlnet, which is Z-Image's loader too — the node is named for the
+// architecture it was written against, not for Qwen. Apache-2.0, ungated; URL verified 200 (3.1 GB)
+// on 2026-09-13. NOT mirrored to R2 yet, so HuggingFace is the only source.
+export const INTELLA_ZIMAGE_FUN_CONTROLNET: Intella = {
+  id: 'intella.z-image-fun-controlnet-union',
+  nomen: 'Z-Image Turbo Fun ControlNet Union',
+  license: 'apache-2.0',
+  commercialUse: 'yes',
+  genus: 'model',
+  architectura: 'controlnet',
+  familia: 'zimage',
+  parametri: 1_500_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union/resolve/main/Z-Image-Turbo-Fun-Controlnet-Union.safetensors',
+      format: 'safetensors',
+      meta: {
+        repo: 'alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union',
+        branch: 'main',
+        filename: 'Z-Image-Turbo-Fun-Controlnet-Union.safetensors',
+      },
+    },
+  ],
+  dest: 'model_patches/Z-Image-Turbo-Fun-Controlnet-Union.safetensors',
+  sizeGb: 3.1,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-09-13'),
+}
+
 // ── Krea 2 Turbo stack (12.9B single_mmdit_large_wide, Krea 2 Community License) ──────────────
 // The 8-step distilled turbo. Qwen3-VL-4B text encoder + the Qwen-Image VAE (qwen_image_vae.safetensors).
 // CLIPLoader type MUST be 'krea2': ComfyUI detects the qwen3vl_4b encoder as TEModel QWEN3VL_4B and only
@@ -670,6 +706,323 @@ export const INTELLA_MOSS_MUSIC_8B: Intella = {
   canonica: true,
   contentRating: 'sfw',
   natum: new Date('2026-06-11'),
+}
+
+// ── MOSS-Image (OpenMOSS-Team, Apache-2.0) ───────────────────────────────────
+// 5B single-stream flow-matching DiT + Qwen3.5-9B text encoder + a small FLUX.2 VAE. Native
+// ComfyUI support (comfyanonymous/ComfyUI#17095); the SFT checkpoint is the instruction-tuned
+// variant the official Comfy-Org workflow template defaults to. Both weights and the repo's
+// top-level license are confirmed Apache-2.0 via the HuggingFace API (license:apache-2.0 on
+// both Comfy-Org/MOSS-Image and OpenMOSS-Team/MOSS-Image-SFT) — a clean commercial base per
+// ADR-0012. The int8/w4a8 quantized files are the Comfy-Org defaults (smaller, same graph).
+export const INTELLA_MOSS_IMAGE_SFT: Intella = {
+  id: 'intella.moss-image-sft',
+  nomen: 'MOSS-Image SFT 5B (int8)',
+  license: 'apache-2.0',
+  commercialUse: 'yes',
+  genus: 'model',
+  architectura: 'dit',
+  familia: 'moss-image',
+  parametri: 5_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/MOSS-Image', branch: 'main', filename: 'diffusion_models/moss_image_sft_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'diffusion_models/moss_image_sft_int8_convrot.safetensors',
+  sizeGb: 5.4,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-21'),
+}
+
+export const INTELLA_MOSS_IMAGE_TEXT_ENCODER: Intella = {
+  id: 'intella.qwen3-9b-moss-image',
+  nomen: 'Qwen3.5 9B (MOSS-Image text encoder, w4a8)',
+  license: 'apache-2.0',           // Qwen3.5 (Apache 2.0)
+  commercialUse: 'yes',
+  genus: 'embedding',
+  architectura: 'transformer',
+  parametri: 9_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/MOSS-Image', branch: 'main', filename: 'text_encoders/qwen3.5_9b_w4a8_gptq.safetensors' },
+    },
+  ],
+  dest: 'text_encoders/qwen3.5_9b_w4a8_gptq.safetensors',
+  sizeGb: 7.3,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-21'),
+}
+
+export const INTELLA_MOSS_IMAGE_VAE: Intella = {
+  id: 'intella.moss-image-vae',
+  nomen: 'FLUX.2 VAE small (MOSS-Image)',
+  license: 'apache-2.0',           // ships inside Comfy-Org/MOSS-Image (Apache 2.0)
+  commercialUse: 'yes',
+  genus: 'embedding',
+  architectura: 'vae',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae_small.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/MOSS-Image', branch: 'main', filename: 'vae/flux2-vae_small.safetensors' },
+    },
+  ],
+  dest: 'vae/flux2-vae_small.safetensors',
+  sizeGb: 0.25,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-21'),
+}
+
+// Rank-64 edit adapter (community-trained by chinoll, repacked into Comfy-Org/MOSS-Image
+// alongside the base weights; loads through the standard LoRA loader per
+// comfyanonymous/ComfyUI#17296). The origin repo (chinoll/Moss-Image-Edit) declares no license
+// of its own — fail-closed pending clearance (ADR-0012), same posture as MOSS-Music/ShotVL
+// below. This does not block running the edit flow; it blocks commercial-catalog promotion.
+// Ming-Image 0.2 Design-Layer (inclusionAI, MIT) — a 6B DiT that decomposes a flat design image
+// into separate editable RGBA layers (general decomposition, character-rigging parts, or
+// bounding-box-guided object extraction — all driven by the prompt, no mode-specific port).
+// int8_convrot is the Comfy-Org quantized default (~26GB weights total across unet+clip+vae vs
+// ~49GB for bf16) — picked for cost, same choice this file already makes for MOSS-Image.
+export const INTELLA_MING_IMAGE_LAYER_UNET: Intella = {
+  id: 'intella.ming-image-0-2-design-layer-unet',
+  nomen: 'Ming-Image 0.2 Design-Layer 6B (int8)',
+  license: 'mit',
+  commercialUse: 'yes',
+  genus: 'model',
+  architectura: 'dit',
+  familia: 'ming-image-layer',
+  parametri: 6_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Ming-Image', branch: 'main', filename: 'diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'diffusion_models/ming_image_0.2_design_layer_int8_convrot.safetensors',
+  sizeGb: 6.18,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-07'),
+}
+
+export const INTELLA_MING_IMAGE_LAYER_TEXT_ENCODER: Intella = {
+  id: 'intella.ming-image-0-2-layer-text-encoder',
+  nomen: 'Ling-mini 2.0 (Ming-Image 0.2 Design-Layer text encoder, int8)',
+  license: 'mit',                  // ships inside Comfy-Org/Ming-Image (MIT, same repo as the unet)
+  commercialUse: 'yes',
+  genus: 'embedding',
+  architectura: 'transformer',
+  parametri: 0,                    // Ling-mini 2.0 param count not stated on the model card
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Ming-Image', branch: 'main', filename: 'text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'text_encoders/ming_image_0.2_ling_mini_2.0_layer_int8_convrot.safetensors',
+  sizeGb: 19.5,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-07'),
+}
+
+export const INTELLA_MING_IMAGE_LAYER_VAE: Intella = {
+  id: 'intella.ming-image-0-2-layer-vae',
+  nomen: 'Ming-Image VAE (0.2 Design-Layer)',
+  license: 'mit',
+  commercialUse: 'yes',
+  genus: 'embedding',
+  architectura: 'vae',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/vae/ming_image_vae_bf16.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Ming-Image', branch: 'main', filename: 'vae/ming_image_vae_bf16.safetensors' },
+    },
+  ],
+  dest: 'vae/ming_image_vae_bf16.safetensors',
+  sizeGb: 0.254,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-07'),
+}
+
+export const INTELLA_MOSS_IMAGE_EDIT_LORA: Intella = {
+  id: 'intella.moss-image-edit-lora',
+  nomen: 'MOSS-Image Edit LoRA (rank 64)',
+  license: 'unknown',              // chinoll/Moss-Image-Edit — own terms unverified — fail-closed
+  commercialUse: 'unknown',
+  genus: 'lora',
+  architectura: 'lora',
+  familia: 'moss-image',
+  baseIntellaId: 'intella.moss-image-sft',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/loras/moss_image_edit_lora_rank_64_bf16.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/MOSS-Image', branch: 'main', filename: 'loras/moss_image_edit_lora_rank_64_bf16.safetensors' },
+    },
+  ],
+  dest: 'loras/moss_image_edit_lora_rank_64_bf16.safetensors',
+  sizeGb: 0.3,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-21'),
+}
+
+// ── Qwen-Image-2.1 (Comfy-Org repack, Qwen Research License) ────────────────
+// 7B single-stream DiT (Alibaba) + its own Qwen3-VL-8B text encoder + a dedicated VAE. Native
+// ComfyUI support (TextEncodeQwenImage21 + QwenImage21Cache) ships from v0.46.1; v0.46.4 is the
+// newest tag at the time this was added (verified by commit ancestry). UNVERIFIED on a real
+// pod — no GPU run through crystal has exercised this fundament yet (AGENTS.md: real gen
+// correctness is a staging concern, never claimed from a hermetic run); rth's own 4090 runs
+// predate this crystal wiring and used ComfyUI directly, not these Essentia/workflow seeds.
+//
+// LICENSE: ships under Alibaba's Qwen Research License Agreement — non-commercial only until a
+// separate commercial grant is held (same posture MiniMax H3 carried before its 2026-11-13
+// grant; see modelLicense.ts LICENSE_COMMERCIAL['qwen-research'] and LICENCE_GRANTS). Mony Group
+// requested a commercial license from Alibaba on 2026-11-17 (decisions.log, noema line); no
+// reply as of 2026-11-21 (noema/qwen-licence-reply-from-alibaba, follow-up due 2026-12-01). Until
+// a grant lands, commercialUse stays 'no' here — fail-closed, same as every other ungranted NC
+// base in this file — which keeps it off third-party-import catalog promotion. It does NOT block
+// running it as a first-party flow (the same posture already in effect for FLUX.1 Kontext /
+// FLUX.2 Klein 9B, both NC-licensed and both canonical Essentia below).
+export const INTELLA_QWEN_IMAGE_2_1_UNET: Intella = {
+  id: 'intella.qwen-image-2-1-unet',
+  nomen: 'Qwen-Image-2.1 7B DiT (int8 convrot)',
+  license: 'qwen-research',
+  commercialUse: 'no',
+  genus: 'model',
+  architectura: 'dit',
+  familia: 'qwen-image-2-1',
+  parametri: 7_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Qwen-Image-2.1', branch: 'main', filename: 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors',
+  sizeGb: 6.76,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-29'),
+}
+
+export const INTELLA_QWEN_IMAGE_2_1_TEXT_ENCODER: Intella = {
+  id: 'intella.qwen3vl-8b-qwen-image',
+  nomen: 'Qwen3-VL 8B (Qwen-Image-2.1 text encoder, int8 convrot)',
+  license: 'qwen-research',        // ships inside Comfy-Org/Qwen-Image-2.1, same repack license
+  commercialUse: 'no',
+  genus: 'embedding',
+  architectura: 'transformer',
+  parametri: 8_000_000_000,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Qwen-Image-2.1', branch: 'main', filename: 'text_encoders/qwen3vl_8b_int8_convrot.safetensors' },
+    },
+  ],
+  dest: 'text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+  sizeGb: 8.71,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-29'),
+}
+
+export const INTELLA_QWEN_IMAGE_2_1_VAE: Intella = {
+  id: 'intella.qwen-image-2-1-vae',
+  nomen: 'Qwen-Image-2.1 VAE (bf16)',
+  license: 'qwen-research',        // ships inside Comfy-Org/Qwen-Image-2.1, same repack license
+  commercialUse: 'no',
+  genus: 'embedding',
+  architectura: 'vae',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors',
+      format: 'safetensors',
+      meta: { repo: 'Comfy-Org/Qwen-Image-2.1', branch: 'main', filename: 'vae/qwen_image_2.1_vae_bf16.safetensors' },
+    },
+  ],
+  dest: 'vae/qwen_image_2.1_vae_bf16.safetensors',
+  sizeGb: 0.65,
+  versio: '1.0.0',
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-11-29'),
+}
+
+// CHEESEWORLD (noema-art) — rank-32 LoRA on Qwen-Image-2.1: animals in yakuza-style suits with a
+// meme aesthetic, trained on 66 hand-curated images via ai-toolkit. Qwen-Image's own text
+// rendering survives the LoRA. Hosted on our HF org; sha256 verified against the published
+// weights file on 2026-12-01. License follows the base: Qwen Research License — the listing
+// carries the exact attribution the model card states (see `description`).
+export const INTELLA_CHEESEWORLD_QWENIMAGE: Intella = {
+  id: 'intella.cheeseworld-qwenimage',
+  nomen: 'CHEESEWORLD · Qwen-Image-2.1 LoRA',
+  license: 'qwen-research',
+  commercialUse: 'no',             // fail-closed, same posture as the base — pending Alibaba's grant
+  genus: 'lora',
+  architectura: 'lora',
+  familia: 'qwen-image-2-1',
+  baseIntellaId: 'intella.qwen-image-2-1-unet',
+  parametri: 0,
+  sources: [
+    {
+      provenance: 'huggingface',
+      uri: 'https://huggingface.co/noema-art/cheeseworld-qwenimage/resolve/main/cheeseworld-qwenimage.safetensors',
+      format: 'safetensors',
+      sha256: '4ccb3fc9fc3dc695479c1a59f45d2467de2a8ef7cc6e430193532d5305efe09c',
+      meta: { repo: 'noema-art/cheeseworld-qwenimage', branch: 'main', filename: 'cheeseworld-qwenimage.safetensors' },
+    },
+  ],
+  dest: 'loras/cheeseworld-qwenimage.safetensors',
+  slug: 'cheeseworld-qwenimage',
+  trigger: 'cheeseworld style',
+  defaultWeight: 1.25,
+  sizeGb: 0.159,
+  versio: '1.0.0',
+  contentHash: '4ccb3fc9fc3dc695479c1a59f45d2467de2a8ef7cc6e430193532d5305efe09c',
+  description: 'CHEESEWORLD style — animals in yakuza-style suits with a meme aesthetic, Qwen-Image’s text rendering intact. Default strength 1.25 (1.0–1.5 usable). Licence: Qwen Research License — Built with Qwen; the base model’s licence applies to use of this LoRA.',
+  tags: [{ tag: 'qwen-image-2-1', source: 'curator' }, { tag: 'lora', source: 'curator' }, { tag: 'meme', source: 'curator' }],
+  canonica: true,
+  contentRating: 'sfw',
+  natum: new Date('2026-12-01'),
 }
 
 export const INTELLA_SHOTVL_7B: Intella = {
@@ -1312,6 +1665,7 @@ export const CANONICAL_INTELLAE: Intella[] = [
   INTELLA_IMPRESSTATION_KLEIN,
   INTELLA_ZIMAGE_TURBO,
   INTELLA_QWEN3_4B_ZIMAGE,
+  INTELLA_ZIMAGE_FUN_CONTROLNET,
   INTELLA_KREA2_TURBO,
   INTELLA_QWEN3_VL_4B_KREA,
   INTELLA_QWEN_IMAGE_VAE,
@@ -1320,6 +1674,17 @@ export const CANONICAL_INTELLAE: Intella[] = [
   INTELLA_LORA_ARMORED_DRESS,
   INTELLA_QWEN3_VL_8B,
   INTELLA_MOSS_MUSIC_8B,
+  INTELLA_MOSS_IMAGE_SFT,
+  INTELLA_MOSS_IMAGE_TEXT_ENCODER,
+  INTELLA_MOSS_IMAGE_VAE,
+  INTELLA_MOSS_IMAGE_EDIT_LORA,
+  INTELLA_MING_IMAGE_LAYER_UNET,
+  INTELLA_MING_IMAGE_LAYER_TEXT_ENCODER,
+  INTELLA_MING_IMAGE_LAYER_VAE,
+  INTELLA_QWEN_IMAGE_2_1_UNET,
+  INTELLA_QWEN_IMAGE_2_1_TEXT_ENCODER,
+  INTELLA_QWEN_IMAGE_2_1_VAE,
+  INTELLA_CHEESEWORLD_QWENIMAGE,
   INTELLA_SHOTVL_7B,
   INTELLA_HEARTMULA_GEN,
   INTELLA_HEARTMULA_3B,

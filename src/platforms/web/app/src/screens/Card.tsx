@@ -28,6 +28,22 @@ function cleanAditus(a: Aditus): Aditus {
   return out;
 }
 
+/** A query-string value is always a string; cast it to match the field's declared JSON-Schema
+ *  type so a launch link can seed a numeric/boolean aditus field, not just text ones. An
+ *  unparseable number/boolean falls back to the raw string rather than dropping the value. */
+export function coerceQueryValue(raw: string, type: string | undefined): string | number | boolean {
+  if (type === 'integer' || type === 'number') {
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : raw;
+  }
+  if (type === 'boolean') {
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    return raw;
+  }
+  return raw;
+}
+
 // ── Live LoRA trigger-word highlight (composer courtesy — see noema-061) ────────
 // The concierge's prompt string can carry `<lora:name:weight>` syntax, but nobody
 // asks the USER to type that — they just type the trigger word, and the serving
@@ -281,8 +297,14 @@ export function Card() {
       setFlow(f);
       const init: Aditus = {};
       for (const [k, p] of Object.entries(f.input?.properties ?? {})) {
-        if (p.default !== undefined) init[k] = p.default;
-        else if (k === 'prompt') init[k] = preloadPrompt || 'a low-poly n64-style dragon perched on a neon temple, dusk';
+        // A gallery example (or any other launch link) seeds a field by name in the query
+        // string — the general form of what `prompt` alone used to carry (this also covers
+        // `preloadPrompt`, since that is itself just `params.get('prompt')`). `prompt` keeps
+        // its own fallback below so a bare /card still opens with something to look at.
+        const fromQuery = params.get(k);
+        if (fromQuery !== null) init[k] = coerceQueryValue(fromQuery, p.type);
+        else if (p.default !== undefined) init[k] = p.default;
+        else if (k === 'prompt') init[k] = 'a low-poly n64-style dragon perched on a neon temple, dusk';
         else init[k] = '';
       }
       // Overlay the caller's saved defaults for this flow — the autosaved in-progress
@@ -337,7 +359,12 @@ export function Card() {
     const t = setTimeout(() => {
       setQuoting(true);
       api.quote({ modusId: id, aditus: cleanAditus(aditus) })
-        .then((r) => setQuote({ impetus: r.impetus }))
+        .then((r) => {
+          setQuote({ impetus: r.impetus });
+          // noema/user-behaviour-corpus clause 2 — fires once per resolved quote, the
+          // moment it becomes visible (this is exactly where the JSX reads `quote`).
+          api.recordEvent('quote', { modusId: id });
+        })
         .catch((e) => setQuote({ error: String(e) }))
         .finally(() => setQuoting(false));
     }, 400);
@@ -358,6 +385,24 @@ export function Card() {
       setPub({ s: 'err', msg: e instanceof Error ? e.message : String(e) });
     }
   }
+
+  // The Run button's ⌘⏎ chip named a shortcut nothing listened for — no keydown handler
+  // existed anywhere in the app. Bind it, guarded the same way the button is (a quote in
+  // hand) plus a dispatching check the button itself gets for free from `disabled`: a ref
+  // carries the current closure so the listener is attached once and still reads live state.
+  const runHotkey = useRef<() => void>(() => {});
+  useEffect(() => {
+    runHotkey.current = () => { if (quote?.impetus && !dispatching) void doRun(); };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+      e.preventDefault();
+      runHotkey.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   async function doRun() {
     setPub({ s: 'idle' });

@@ -28,6 +28,13 @@ frontend (the app that `docs/ops/staging-deploy.md` documents on staging).
 - **Health endpoint:** `GET /api/health` → `{ ok: true, v: <BUILD_VERSION> }`
   (`src/index.ts:774`). Both the legacy and new app serve this identically; `deploy.sh`'s
   own health-check loop depends on it.
+- **Live database: `noemaplane`.** The crystal app reads `process.env.DB_NAME`
+  (`src/index.ts:189`), defaulting to `noema` if unset. `noema` is NOT the live database —
+  it holds only stale fake-mode seed data from 2026-06-03. The real prod data is in
+  `noemaplane`. `/opt/noema/.env` on the droplet must set `DB_NAME=noemaplane` explicitly;
+  a leftover `MONGO_DB_NAME` var there (the legacy app's name for this value) is not read
+  by this app and setting only that one is silent breakage. See `.env-example`'s `§2
+  SILENT-WRONG` entry for the full explanation.
 
 ## Deploy flow (legacy pipeline, as it exists today)
 
@@ -227,6 +234,37 @@ Telegram lines to look for: `telegram update` (every inbound message/callback, w
 `chatType`, `userId`, the command word; never message text), `telegram chat membership` (the
 bot added, removed, promoted, demoted or restricted in a chat, with `oldStatus`, `newStatus`,
 `at`), and `telegram chat migration` (a group upgraded to a supergroup, with both chat ids).
+
+### Caddy access log
+
+Before this item, Caddy ran with no `log` directive at all, so a visitor who hit
+`noema.art`/`www.noema.art`/`app.noema.art` and left was invisible on every disk the box
+has. The `Caddyfile` now gives all four sites (the three above plus `staging.noema.art`) a
+shared JSON access log at `/var/log/caddy/access.log`, bind-mounted from the host (not a
+named Docker volume), rolled at 100MB/10 files with a 2160h (90-day) `roll_keep_for`. A bind
+mount to a host path survives both a container restart and `docker rm -f` + recreate — it is
+outside the container entirely, same pattern as `LOG_DIR=/var/log/hyperbot` for the app.
+
+**One-time step this change needs, not covered by an ordinary deploy:** `deploy.sh`'s
+`start_caddy` only adds the new mount when it *creates* the `caddy_proxy` container —  if
+one is already running (the normal case), it just runs `caddy reload`, which cannot attach a
+mount to an already-running container. The first deploy after this ships, recreate Caddy
+once so the mount takes:
+
+```bash
+ssh noema
+docker rm -f caddy_proxy   # start_caddy recreates it with the new -v /var/log/caddy mount
+./deploy.sh                # or let the next normal deploy's start_caddy do it
+```
+
+Verify and count a day's arrivals:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://noema.art/          # generate one hit
+tail -n1 /var/log/caddy/access.log | jq .                             # confirm it landed
+jq -r 'select(.ts >= (now - 86400))' /var/log/caddy/access.log | wc -l # arrivals, last 24h
+jq -r '.request.host' /var/log/caddy/access.log | sort | uniq -c       # split by host
+```
 
 ## Backups
 

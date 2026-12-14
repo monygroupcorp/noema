@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { StudioEntry } from '../lib/api';
+import { ApiKeysDetail } from './ApiKeys';
 
 // The account's settings sections — one list, read by the account home (its cards), the
 // settings sub-nav (its entries), and the /account/:section router. Every section is a link
@@ -8,8 +9,8 @@ import type { StudioEntry } from '../lib/api';
 // section ever renders as a stub (D-63).
 //
 // The settings nav uses the left rail's nouns (D-69): the saved-logins switcher is "Keyring"
-// here because the rail calls it that. Personal API keys are not a feature yet, so they are
-// absent from the interface rather than listed with a "coming soon" pane.
+// here because the rail calls it that. "API keys" is the account's personal keys — the B2B
+// partner key lives on /partner and is not listed here.
 export type Section = { key: string; label: string; ico: string; to?: string };
 
 export const SECTIONS: Section[] = [
@@ -18,6 +19,7 @@ export const SECTIONS: Section[] = [
   { key: 'compute', label: 'Compute', ico: 'server' },
   { key: 'preferences', label: 'Preferences', ico: 'sparkles', to: '/preferences' },
   { key: 'keyring', label: 'Keyring', ico: 'key-round', to: '/keyring' },
+  { key: 'apikeys', label: 'API keys', ico: 'key-round' },
 ];
 
 export type SectionRoute =
@@ -111,10 +113,12 @@ function SessionRow({ name, detail, state }: { name: string; detail: string; sta
 }
 
 // Renders the pane a section owns. Only sections without `to` reach here.
-export function SectionPane({ section, studios, initialAvailability }: { section: Section; studios: StudioEntry[] | null; initialAvailability: Availability }) {
+export function SectionPane({ section, studios, initialAvailability, anon = false }: { section: Section; studios: StudioEntry[] | null; initialAvailability: Availability; anon?: boolean }) {
   switch (section.key) {
     case 'compute':
       return <ComputeDetail studios={studios} initialAvailability={initialAvailability} />;
+    case 'apikeys':
+      return <ApiKeysDetail anon={anon} />;
     default:
       // Unreachable while SECTIONS and this switch agree; the test holds them to it.
       return null;
