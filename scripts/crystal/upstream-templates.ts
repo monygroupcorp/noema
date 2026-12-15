@@ -7,10 +7,14 @@
  *   table [filters]         the pinned templates joined against the weights we hold
  *   match [--json]          every crystal workflow beside its nearest upstream template
  *   gap   [--json]          templates the pod could run today that no crystal workflow claims
+ *   run   [--host <url>] [--only <id,..>] [--dry] [--json]
+ *                           run every flow converted from a covered template once, end to end,
+ *                           through noema's own API; the run ids it prints are the evidence
  *
  * `pin` needs git and the network and writes src/crystal/upstream/*.catalog.json.
  * `diff` needs the network and writes nothing — it is the duty command.
  * `table` and `match` are offline queries over what is committed.
+ * `run` needs NOEMA_API_KEY (a personal key, ms2_…) and spends that account's credits.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -19,6 +23,8 @@ import {
   UPSTREAM_DECLINED, UPSTREAM_REPO, loadUpstreamCatalog, runnableToday, upstreamTemplateTable,
   type UpstreamCatalog, type UpstreamKind, type UpstreamModel, type UpstreamTemplate,
 } from '../../src/crystal/upstreamTemplates.js'
+import { CANONICAL_ESSENTIAE } from '../../src/crystal/seeds/essentiae.js'
+import type { Essentia } from '../../src/types/essendi.js'
 
 const ROOT = process.cwd()
 const CATALOG = path.join(ROOT, 'src', 'crystal', 'upstream', 'comfy-workflow-templates.catalog.json')
@@ -284,6 +290,108 @@ function nearest(w: CrystalWorkflow, rows = upstreamTemplateTable()) {
 
 const fmt = (n: number) => n.toString().padStart(3)
 
+// ── running the converted flows through noema ────────────────────────────────
+
+/** A flow converted from a covered template: the essentia and the template it claims. */
+interface ConvertedFlow { essentia: Essentia; template: string; needsImage: boolean }
+/** A covered template a workflow claims, but whose flow is not offered — the seed says why. */
+interface WithheldFlow { workflow: string; template: string }
+
+/**
+ * Every canonical essentia whose workflow file claims (`upstream.template`) a template
+ * the pod can run today. These are the flows clause 3 is about: converted from upstream,
+ * and owed one end-to-end run each. Text-to-image flows sort first so an edit or control
+ * flow can take the first finished image as its reference.
+ */
+function convertedFlows(): { flows: ConvertedFlow[]; withheld: WithheldFlow[] } {
+  const covered = new Set(runnableToday().map(r => r.name))
+  const claims = new Map<string, string>()
+  for (const w of readCrystalWorkflows()) {
+    if (w.file.startsWith('drafts/')) continue
+    const doc = JSON.parse(readFileSync(path.join(WORKFLOWS, w.file), 'utf8')) as {
+      upstream?: { template?: string | null }
+    }
+    if (doc.upstream?.template && covered.has(doc.upstream.template)) claims.set(w.templateId, doc.upstream.template)
+  }
+  const flows: ConvertedFlow[] = []
+  const offered = new Set<string>()
+  for (const e of CANONICAL_ESSENTIAE) {
+    const template = e.workflowTemplate && claims.get(e.workflowTemplate)
+    if (!template) continue
+    offered.add(e.workflowTemplate!)
+    const needsImage = Object.values(e.aditus).some(a => a.type === 'image' && a.required)
+    flows.push({ essentia: e, template, needsImage })
+  }
+  const withheld = [...claims].filter(([w]) => !offered.has(w)).map(([workflow, template]) => ({ workflow, template }))
+  flows.sort((a, b) => Number(a.needsImage) - Number(b.needsImage) || a.essentia.id.localeCompare(b.essentia.id))
+  return { flows, withheld }
+}
+
+const RUN_PROMPT = 'a lighthouse on a basalt headland at dusk, long exposure, warm window light, painterly'
+const RUN_EDIT_PROMPT = 'make it a snowy winter night, the lighthouse beam cutting through falling snow'
+const RUN_LAYOUT = JSON.stringify([
+  { x: 0, y: 40, width: 1024, height: 200, metadata: { type: 'text', text: 'HEADLAND', desc: 'cream serif capitals across the top' } },
+  { x: 160, y: 260, width: 704, height: 700, metadata: { type: 'obj', desc: 'a lighthouse on a basalt headland at dusk' } },
+])
+
+/**
+ * The smallest aditus that satisfies a flow's required ports: a fixed prompt, a fixed
+ * layout where one is asked for, the reference image where one is asked for, a fixed
+ * seed so the run is repeatable, and every optional knob left to its default.
+ */
+function sampleAditus(e: Essentia, image: string | undefined): Record<string, unknown> {
+  const aditus: Record<string, unknown> = {}
+  for (const [key, port] of Object.entries(e.aditus)) {
+    if (!port.required) continue
+    if (port.type === 'image') {
+      if (!image) throw new Error(`${e.id} needs an image for '${key}' and no run has produced one yet`)
+      aditus[key] = image
+    } else if (key === 'layout') aditus[key] = RUN_LAYOUT
+    else if (port.type === 'text') aditus[key] = image ? RUN_EDIT_PROMPT : RUN_PROMPT
+    else throw new Error(`${e.id}: no sample for required ${port.type} port '${key}'`)
+  }
+  aditus[e.seedInputKey ?? 'input_seed'] = 7
+  return aditus
+}
+
+interface RunHandle { id: string; status: string; exitus?: Record<string, unknown>; failure?: { code?: string; message?: string; stage?: string } }
+
+/** The first URL among a run's outputs — the image an edit flow can take as its reference. */
+function firstOutputUrl(exitus: unknown): string | undefined {
+  if (typeof exitus === 'string') return /^https?:\/\//.test(exitus) ? exitus : undefined
+  if (Array.isArray(exitus)) { for (const v of exitus) { const u = firstOutputUrl(v); if (u) return u } }
+  else if (exitus && typeof exitus === 'object') {
+    for (const v of Object.values(exitus as Record<string, unknown>)) { const u = firstOutputUrl(v); if (u) return u }
+  }
+  return undefined
+}
+
+async function noemaApi(host: string, key: string, method: string, route: string, body?: unknown): Promise<unknown> {
+  const res = await fetch(`${host}/v1${route}`, {
+    method,
+    headers: { 'x-api-key': key, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await res.text()
+  if (!res.ok) throw new Error(`${method} ${route} → ${res.status} ${text.slice(0, 300)}`)
+  return JSON.parse(text)
+}
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+/** Submit one run and wait for it to settle. Pods cold-start, so the wait is generous. */
+async function runOnce(host: string, key: string, modusId: string, aditus: Record<string, unknown>, timeoutMs: number): Promise<RunHandle> {
+  const started = await noemaApi(host, key, 'POST', '/runs', { modusId, aditus }) as { run: RunHandle }
+  let run = started.run
+  const until = Date.now() + timeoutMs
+  while (run.status !== 'complete' && run.status !== 'failed') {
+    if (Date.now() > until) throw new Error(`${modusId} run ${run.id} still ${run.status} after ${timeoutMs / 1000}s`)
+    await sleep(5000)
+    run = (await noemaApi(host, key, 'GET', `/runs/${run.id}`) as { run: RunHandle }).run
+  }
+  return run
+}
+
 async function main(): Promise<number> {
   if (cmd === 'pin') {
     const commit = flag('commit') ?? upstreamHead()
@@ -425,7 +533,50 @@ async function main(): Promise<number> {
     return 0
   }
 
-  console.error(`unknown command '${cmd}' — one of: pin, diff, table, match, gap`)
+  if (cmd === 'run') {
+    const host = (flag('host') ?? 'https://noema.art').replace(/\/$/, '')
+    const only = flag('only')?.split(',').map(s => s.trim()).filter(Boolean)
+    const converted = convertedFlows()
+    const flows = converted.flows.filter(f => !only || only.includes(f.essentia.id))
+    if (flows.length === 0) { console.error('no converted flow matches'); return 1 }
+    if (!has('json')) {
+      for (const w of converted.withheld) {
+        console.log(`${w.workflow.padEnd(20)} ← ${w.template.padEnd(46)} withheld: no canonical flow offers this workflow (see the seed for why)`)
+      }
+    }
+    if (has('dry')) {
+      for (const f of flows) {
+        const aditus = sampleAditus(f.essentia, f.needsImage ? '<first finished image>' : undefined)
+        console.log(`${f.essentia.id.padEnd(20)} ← ${f.template.padEnd(46)} ${JSON.stringify(aditus)}`)
+      }
+      return 0
+    }
+    const key = process.env.NOEMA_API_KEY
+    if (!key) { console.error('NOEMA_API_KEY is not set — a personal key from account settings, ms2_…'); return 1 }
+    const timeoutMs = Number(flag('timeout') ?? 1800) * 1000
+    const rows: Array<{ modusId: string; template: string; runId: string; status: string; seconds: number; output?: string; failure?: unknown }> = []
+    let image: string | undefined
+    for (const f of flows) {
+      const t0 = Date.now()
+      let row: typeof rows[number]
+      try {
+        const run = await runOnce(host, key, f.essentia.id, sampleAditus(f.essentia, image), timeoutMs)
+        const output = firstOutputUrl(run.exitus)
+        if (run.status === 'complete' && output && !image) image = output
+        row = { modusId: f.essentia.id, template: f.template, runId: run.id, status: run.status, seconds: Math.round((Date.now() - t0) / 1000), output, failure: run.failure }
+      } catch (err) {
+        row = { modusId: f.essentia.id, template: f.template, runId: '-', status: 'error', seconds: Math.round((Date.now() - t0) / 1000), failure: err instanceof Error ? err.message : String(err) }
+      }
+      rows.push(row)
+      if (!has('json')) {
+        console.log(`${row.modusId.padEnd(20)} ${row.runId.padEnd(26)} ${row.status.padEnd(9)} ${String(row.seconds).padStart(5)}s  ${row.output ?? JSON.stringify(row.failure) ?? ''}`)
+      }
+    }
+    if (has('json')) console.log(JSON.stringify({ host, rows }, null, 1))
+    return rows.every(r => r.status === 'complete') ? 0 : 1
+  }
+
+  console.error(`unknown command '${cmd}' — one of: pin, diff, table, match, gap, run`)
   return 1
 }
 
