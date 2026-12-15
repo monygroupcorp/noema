@@ -11,6 +11,7 @@ import { deriveSavedModus } from '../../../crystal/deriveSavedModus.js'
 import { dispatchInceptio } from '../../../execution/dispatchInceptio.js'
 import { toRunDetail, toRunOrder, toSettledRun, toEarning } from '../runProjection.js'
 import { HOURLY_CRON, ORDER_MAX_RUNS, ORDER_WINDOW_MS, TRAINING_MODUS_ID } from '../../../crystal/MandatumRunner.js'
+import { resolveBasePreset } from '../../../crystal/aitkConfig.js'
 import { describeFlow, type FlowDescription, type DescribableModus } from '../aditusToJsonSchema.js'
 import { Errors, ApiError } from '../errors.js'
 import { CANON_VERBS } from '../../../crystal/canonVerbs.js'
@@ -185,6 +186,25 @@ export abstract class CrystalApiRuns extends CrystalApiCore {
     if (resolvedModus?.aditus) {
       const violation = findConstraintViolation(resolvedModus.aditus, effectiveAditus)
       if (violation) throw Errors.aditusOutOfRange(violation.porta, violation.regula, violation.value)
+    }
+
+    // The training modus's `baseModel` names an ai-toolkit preset key (or alias) from a FIXED,
+    // in-house registry (`AITK_BASE_PRESETS`) — unlike a pinned model id, there is no "not yet
+    // known but might exist upstream" case to stay tolerant for. Refused HERE, same boundary and
+    // "costs nothing" reasoning as the constraint check above: `resolveBasePreset` otherwise
+    // throws a plain Error deep inside the cursor (after a pod may already be provisioning),
+    // which surfaced live as an unhandled `internal.error` 500 — baseModel 'qwen-image-2.1' is a
+    // preset that exists only on an unmerged branch, not here.
+    if (modusId === TRAINING_MODUS_ID && effectiveAditus.baseModel !== undefined) {
+      try {
+        resolveBasePreset(String(effectiveAditus.baseModel))
+      } catch (err) {
+        throw Errors.invalidAditus({
+          porta: 'baseModel',
+          value: effectiveAditus.baseModel,
+          reason: err instanceof Error ? err.message : undefined,
+        })
+      }
     }
 
     // ── Lever (b): spicy alt-model routing (noema-091) ──────────────────────────
