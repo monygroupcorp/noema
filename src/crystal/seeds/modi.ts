@@ -348,6 +348,9 @@ export const MODUS_AITOOLKIT_TRAINING: Modus = make({
     // asked. 'bool' passes a real boolean through and maps the 'true'/'false' strings a form
     // produces onto the matching boolean.
     autocaption:   { type: 'bool', required: false, description: 'Caption the dataset images that carry no caption before training. Default on; pass false to train on the captions as they are.' },
+    // Read by `trainingFinalizer` as `aditus.publishDataset !== false` — 'bool' for the same
+    // reason as `autocaption`: a 'text' port would turn `false` into the truthy string 'false'.
+    publishDataset:{ type: 'bool', required: false, description: 'Record the training images and captions on the LoRA so a later publish commits them as a dataset/ folder. Default on; pass false to keep the source images out of anything published.' },
     saveEvery:     { type: 'int',  required: false, description: 'Checkpoint cadence (default min(steps, 250))' },
     rank:          { type: 'int',  required: false, description: 'LoRA rank (default per base model)' },
     gpuId:         { type: 'text', required: false, description: 'GPU device id (default 0)' },

@@ -132,6 +132,9 @@ export function makeTrainingFinalizer(
     //  • samples — the pod's preview URLs paired with the prompts they were rendered from
     //    (DEFAULT_SAMPLE_PROMPTS, trigger-substituted, by index — the pod never reports prompts).
     //  • datasetItems — the training images + captions (from the run's dataset manifest).
+    //    `aditus.publishDataset:false` opts the record out (default true — unchanged for every
+    //    existing caller): a dataset of licensed/trademarked source images can be trained on
+    //    privately without its raw frames ever landing in a public registry's `dataset/` folder.
     //  • configYaml — the ai-toolkit config, regenerated with a repo-relative dataset path so a
     //    downloader can reproduce against the committed `dataset/` folder.
     const samplePrompts = (parseSamplePrompts(a.samplePrompts) ?? DEFAULT_SAMPLE_PROMPTS)
@@ -139,7 +142,8 @@ export function makeTrainingFinalizer(
     const samples = (outcome.sampleUrls ?? [])
       .filter((u) => typeof u === 'string' && u.length > 0)
       .map((url, i) => (samplePrompts[i] ? { url, prompt: samplePrompts[i] } : { url }))
-    const datasetItems = typeof a.dataset === 'string' ? (parseManifest(a.dataset) ?? undefined) : undefined
+    const publishDataset = a.publishDataset !== false
+    const datasetItems = publishDataset && typeof a.dataset === 'string' ? (parseManifest(a.dataset) ?? undefined) : undefined
     let configYaml: string | undefined
     if (a.baseModel && typeof steps === 'number') {
       try {

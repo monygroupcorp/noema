@@ -30,6 +30,14 @@ export interface AitkBasePreset {
   quantizeTe: boolean
   lowVram: boolean
   qtype: string
+  /** Text-encoder qtype override, when it must differ from `qtype` (e.g. a pre-quantized
+   *  repack whose TE and DiT ship in the same int8 format) — else `qtype` covers both. */
+  qtypeTe?: string
+  /** `train.timestep_type` override — default `'weighted'` (ai-toolkit's general-purpose default). */
+  timestepType?: string
+  /** `sample.guidance_scale` override — default `4` (CFG). A guidance-distilled/turbo base
+   *  samples at `1` (no CFG) regardless of what the LoRA was trained with. */
+  sampleGuidanceScale?: number
 }
 
 /** Base-model presets. Aliases map to the canonical key. */
@@ -73,6 +81,27 @@ export const AITK_BASE_PRESETS: Record<string, AitkBasePreset> = {
     lowVram: true,
     qtype: 'qfloat8',
   },
+  // Qwen-Image-2.1 (Alibaba, 7B single-stream DiT + Qwen3-VL-8B text encoder + RGBA VAE). One
+  // checkpoint does both t2i and editing; we train plain t2i (no reference images). `name_or_path`
+  // is the Comfy-Org repack (the toolkit's `qwen_image_2` arch reads the DiT/TE/VAE from it); the
+  // repack ships pre-quantized int8 convrot, so `qtype`/`qtypeTe` match it exactly rather than
+  // re-quantizing. Sampled without CFG (guidance_scale 1) — this base is meant to run at CFG 1.
+  // ai-toolkit arch 'qwen_image_2'. LICENSE: Qwen Research License — non-commercial/research use
+  // only; see `QWEN_IMAGE_2` in HfUploader.ts and docs/legal/compliance-landscape.md.
+  'qwen-image-2.1': {
+    nameOrPath: 'Comfy-Org/Qwen-Image-2.1',
+    arch: 'qwen_image_2',
+    resolution: [512, 768, 1024],
+    rank: 32,
+    lr: 1e-4,
+    quantize: true,
+    quantizeTe: true,
+    lowVram: true,
+    qtype: 'convrot8',
+    qtypeTe: 'convrot8',
+    timestepType: 'shift',
+    sampleGuidanceScale: 1,
+  },
 }
 
 /** Common aliases → canonical preset key. */
@@ -87,6 +116,11 @@ const PRESET_ALIASES: Record<string, string> = {
   'z-image': 'zimage',
   'zimage-turbo': 'zimage',     // train on base, apply on Turbo
   'z-image-turbo': 'zimage',
+  'qwen-image-2': 'qwen-image-2.1',
+  'qwen2.1': 'qwen-image-2.1',
+  'qwen-2.1': 'qwen-image-2.1',
+  'qwenimage2.1': 'qwen-image-2.1',
+  'qwen_image_2': 'qwen-image-2.1',
 }
 
 /**
@@ -110,6 +144,8 @@ const FAMILIA_BY_BASE: Record<string, string> = {
   'krea2-raw': 'krea2', 'krea2': 'krea2', 'krea2-turbo': 'krea2', 'krea-turbo': 'krea2', 'krea': 'krea2',
   'zimage': 'zimage', 'z-image': 'zimage', 'zimage-turbo': 'zimage', 'z-image-turbo': 'zimage',
   'flux2-klein-4b': 'flux2', 'klein-4b': 'flux2', 'klein': 'flux2', 'flux2-klein': 'flux2',
+  'qwen-image-2.1': 'qwen-image-2', 'qwen-image-2': 'qwen-image-2', 'qwen2.1': 'qwen-image-2',
+  'qwen-2.1': 'qwen-image-2', 'qwenimage2.1': 'qwen-image-2', 'qwen_image_2': 'qwen-image-2',
   'kontext': 'kontext', 'kontext-dev': 'kontext', 'flux-kontext': 'kontext', 'flux-kontext-dev': 'kontext',
   'flux1-kontext': 'kontext', 'flux1-kontext-dev': 'kontext', 'flux.1-kontext': 'kontext',
   'flux.1-kontext-dev': 'kontext', 'intella.flux-kontext-dev': 'kontext',
@@ -243,7 +279,7 @@ config:
         train_text_encoder: false
         gradient_checkpointing: true
         noise_scheduler: "flowmatch"
-        timestep_type: "weighted"
+        timestep_type: "${preset.timestepType ?? 'weighted'}"
         optimizer: "adamw8bit"
         lr: ${preset.lr}
         optimizer_params:
@@ -258,7 +294,7 @@ config:
         quantize: ${preset.quantize}
         quantize_te: ${preset.quantizeTe}
         low_vram: ${preset.lowVram}
-        qtype: "${preset.qtype}"
+        qtype: "${preset.qtype}"${preset.qtypeTe ? `\n        qtype_te: "${preset.qtypeTe}"` : ''}
         model_kwargs:
           match_target_res: false
       sample:
@@ -271,7 +307,7 @@ ${samplePrompts.map(s => `          - "${s.replace(/"/g, '\\"')}"`).join('\n')}
         neg: ""
         seed: 42
         walk_seed: true
-        guidance_scale: 4
+        guidance_scale: ${preset.sampleGuidanceScale ?? 4}
         sample_steps: 25
 meta:
   name: "[name]"

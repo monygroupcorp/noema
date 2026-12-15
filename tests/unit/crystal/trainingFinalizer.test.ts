@@ -160,6 +160,21 @@ test('repro artifacts: persists samples (paired with prompts), datasetItems, and
   assert.equal(i.commercialUse, 'yes')
 })
 
+test('aditus.publishDataset:false trains and cards normally but keeps datasetItems off the Intella', async () => {
+  const h = harness()
+  const finalize = makeTrainingFinalizer({ ...h, newId: () => 'lora-nd', now: () => new Date(0) })
+  const manifest = JSON.stringify([{ url: 'https://cdn/img0.png', caption: 'a koh' }])
+
+  await finalize(
+    actum({ triggerWord: 'koh', baseModel: 'klein-4b', steps: 1000, dataset: manifest, publishDataset: false }),
+    { status: 'completed', lastStep: 1000, sampleUrls: ['https://cdn/s0.jpg'] },
+  )
+
+  const i = h.upserts[0]
+  assert.equal(i.datasetItems, undefined)
+  assert.equal(i.samples?.length, 1)       // everything else about the card is unaffected
+})
+
 test('samples pair with dataset-derived samplePrompts (aditus), [trigger]-substituted, by index', async () => {
   const h = harness()
   const finalize = makeTrainingFinalizer({ ...h, newId: () => 'lora-sp', now: () => new Date(0) })
