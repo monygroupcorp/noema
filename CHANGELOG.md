@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.42.0](https://github.com/monygroupcorp/noema/compare/v5.41.0...v5.42.0) (2026-12-16)
+
+
+### Features
+
+* **crystal:** layout-guided MOSS-Image flow from the upstream bounding-box template ([96e158e](https://github.com/monygroupcorp/noema/commit/96e158e457e2868e55419e64f8e69d1c68d7d23a))
+* **crystal:** layout-guided MOSS-Image flow from the upstream bounding-box template ([ddbd3b4](https://github.com/monygroupcorp/noema/commit/ddbd3b4d1e51dbea535e35ab0e4853b7d457db65))
+* **crystal:** run every flow converted from a covered template through noema's API ([7d1b811](https://github.com/monygroupcorp/noema/commit/7d1b811c6bf6d404dfd89e523d65c0cd137c22b0))
+
+
+### Bug Fixes
+
+* **allocutio:** ask for the actual missing field in a gap-fill prompt, not the first by schema order ([54dc8c9](https://github.com/monygroupcorp/noema/commit/54dc8c94d805656b1b05dddfc61a1fc89d5ac6bc))
+* **crystal:** refuse an unknown aitoolkit-training baseModel as a 422, not a 500 ([4670f41](https://github.com/monygroupcorp/noema/commit/4670f411441ac12768a77b19dc1038818fc785e8))
+
 ## [5.41.0](https://github.com/monygroupcorp/noema/compare/v5.40.0...v5.41.0) (2026-12-08)
 
 
