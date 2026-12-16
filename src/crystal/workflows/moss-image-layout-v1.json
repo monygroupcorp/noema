@@ -1,0 +1,47 @@
+{
+  "templateId": "moss-image-layout",
+  "version": "1",
+  "displayName": "MOSS-Image — layout-guided text to image",
+  "seedInputKey": "input_seed",
+  "loraCapable": false,
+  "upstream": {
+    "template": "image_moss_image_t2i_bboxes",
+    "note": "converted from the upstream graph: the boxes go in as a JSON string on CreateBoundingBoxes' bboxes input (the canvas widget, editor_state, stays empty — there is no canvas on a pod), its elements feed MOSSImageLayoutPrompt, and that layout prompt is the positive conditioning over the same MOSS-Image stack moss-image-v1 runs. SkipLayerGuidanceDiTSimple on single layer 22 for the first half of sampling is on, as the template ships it. The optional Qwen3.5 prompt-enhancer branch (off by default upstream, and documented there as rewriting the layout JSON) is omitted."
+  },
+  "inputTemplate": {
+    "1":  { "class_type": "UNETLoader",                 "inputs": { "unet_name": "moss_image_sft_int8_convrot.safetensors", "weight_dtype": "default" } },
+    "2":  { "class_type": "CLIPLoader",                 "inputs": { "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors", "type": "moss_image", "device": "default" } },
+    "3":  { "class_type": "VAELoader",                  "inputs": { "vae_name": "flux2-vae_small.safetensors" } },
+    "10": { "class_type": "PrimitiveStringMultiline",   "inputs": { "value": "PLACEHOLDER" } },
+    "11": { "class_type": "CreateBoundingBoxes",        "inputs": { "width": 1024, "height": 1024, "editor_state": { "__value__": [] }, "bboxes": ["10", 0] } },
+    "12": { "class_type": "MOSSImageLayoutPrompt",      "inputs": { "prompt": "PLACEHOLDER", "element": ["11", 2], "width": 1024, "height": 1024, "character_boxes": "" } },
+    "4":  { "class_type": "CLIPTextEncode",             "inputs": { "clip": ["2", 0], "text": ["12", 0] } },
+    "5":  { "class_type": "CLIPTextEncode",             "inputs": { "clip": ["2", 0], "text": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact" } },
+    "6":  { "class_type": "EmptyFlux2LatentImage",      "inputs": { "width": 1024, "height": 1024, "batch_size": 1 } },
+    "14": { "class_type": "SkipLayerGuidanceDiTSimple", "inputs": { "model": ["1", 0], "double_layers": "", "single_layers": "22", "start_percent": 0, "end_percent": 0.5 } },
+    "7":  { "class_type": "KSampler",                   "inputs": { "model": ["14", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0], "seed": 88888888, "steps": 25, "cfg": 2.5, "sampler_name": "er_sde", "scheduler": "simple", "denoise": 1 } },
+    "8":  { "class_type": "VAEDecode",                  "inputs": { "samples": ["7", 0], "vae": ["3", 0] } },
+    "9":  { "class_type": "SaveImage",                  "inputs": { "images": ["8", 0], "filename_prefix": "moss_image_layout" } }
+  },
+  "slotMap": {
+    "/7/inputs/seed":              "input_seed",
+    "/7/inputs/steps":             "steps",
+    "/7/inputs/cfg":               "guidance",
+    "/12/inputs/prompt":           "prompt",
+    "/10/inputs/value":            "layout",
+    "/12/inputs/character_boxes":  "character_boxes",
+    "/5/inputs/text":              "negative_prompt",
+    "/6/inputs/width":             "width",
+    "/11/inputs/width":            "width",
+    "/12/inputs/width":            "width",
+    "/6/inputs/height":            "height",
+    "/11/inputs/height":           "height",
+    "/12/inputs/height":           "height"
+  },
+  "requiredModels": [
+    { "role": "unet", "id": "intella.moss-image-sft",       "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors", "dest": "diffusion_models/moss_image_sft_int8_convrot.safetensors" },
+    { "role": "clip", "id": "intella.qwen3-9b-moss-image",  "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", "dest": "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors" },
+    { "role": "vae",  "id": "intella.moss-image-vae",       "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae_small.safetensors", "dest": "vae/flux2-vae_small.safetensors" }
+  ],
+  "platformHints": { "vramGb": 24 }
+}

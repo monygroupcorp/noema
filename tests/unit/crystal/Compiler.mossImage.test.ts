@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Compiler } from '../../../src/crystal/Compiler.js'
 import { WorkflowTemplateRegistry } from '../../../src/crystal/WorkflowTemplateRegistry.js'
-import { ESSENTIA_MOSS_IMAGE, ESSENTIA_MOSS_IMAGE_EDIT } from '../../../src/crystal/seeds/essentiae.js'
+import { ESSENTIA_MOSS_IMAGE, ESSENTIA_MOSS_IMAGE_EDIT, ESSENTIA_MOSS_IMAGE_LAYOUT } from '../../../src/crystal/seeds/essentiae.js'
 import { CANONICAL_FUNDAMENTA } from '../../../src/crystal/seeds/fundamenta.js'
 import { CANONICAL_INTELLAE } from '../../../src/crystal/seeds/intellae.js'
 import { MemoryFundamentorum } from '../../../src/crystal/MemoryFundamentorum.js'
@@ -81,4 +81,33 @@ test('compile(moss-image-edit) resolves the base stack PLUS the edit LoRA, and w
   const media = asComfyUI(spec).mediaInputs
   assert.ok(media && media.length === 1, 'the reference image is staged as a media input')
   assert.equal(node(spec, '76').inputs.image, media![0].destFilename)
+})
+
+test('compile(moss-image-layout) shares the t2i stack and routes the boxes, not the prompt, into the conditioning', async () => {
+  const layout = '[{"x":0,"y":0,"width":512,"height":256,"metadata":{"type":"text","text":"MOSS","desc":"cream capitals"}}]'
+  const { spec } = await makeCompiler().compile(ESSENTIA_MOSS_IMAGE_LAYOUT, {
+    prompt: 'a dark poster', layout, character_boxes: '1', width: 768, height: 1280, guidance: 3,
+  })
+  assert.deepEqual(spec.models.map(m => m.id).sort(), [
+    'intella.moss-image-sft',
+    'intella.moss-image-vae',
+    'intella.qwen3-9b-moss-image',
+  ].sort())
+  // The boxes ride a string primitive into CreateBoundingBoxes.bboxes; the canvas widget stays
+  // empty and is wrapped so ComfyUI reads it as a value, not a link.
+  assert.equal(node(spec, '10').inputs.value, layout)
+  assert.deepEqual(node(spec, '11').inputs.bboxes, ['10', 0])
+  assert.deepEqual(node(spec, '11').inputs.editor_state, { __value__: [] })
+  // The layout prompt node gets the caller's prompt; the positive encoder reads the node's output.
+  assert.equal(node(spec, '12').inputs.prompt, 'a dark poster')
+  assert.equal(node(spec, '12').inputs.character_boxes, '1')
+  assert.deepEqual(node(spec, '12').inputs.element, ['11', 2])
+  assert.deepEqual(node(spec, '4').inputs.text, ['12', 0])
+  // One width/height reaches the latent, the box canvas and the layout prompt alike.
+  for (const id of ['6', '11', '12']) {
+    assert.equal(node(spec, id).inputs.width, 768, `node ${id} width`)
+    assert.equal(node(spec, id).inputs.height, 1280, `node ${id} height`)
+  }
+  assert.equal(node(spec, '7').inputs.cfg, 3)
+  assert.deepEqual(node(spec, '7').inputs.model, ['14', 0], 'sampler runs through skip-layer guidance')
 })

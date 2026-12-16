@@ -1,4 +1,5 @@
 import type { Forma } from '../types/modus.js'
+import { isMediaRef } from '../crystal/MediaFetcher.js'
 
 const MEDIA_TYPES = new Set(['image', 'video', 'audio', 'document'])
 
@@ -89,8 +90,15 @@ function coerce(key: string, type: string, value: unknown): unknown {
     default: {
       if (MEDIA_TYPES.has(type)) {
         const s = String(value)
+        // A media port only ever gets here as a resolved fetchable URL (or a private-output
+        // marker) — anything else is a plain-text reply misrouted onto this field (e.g. a gap-fill
+        // question that asked for the wrong field). Reject it here, loudly, rather than carrying
+        // it into a pod run that fails to fetch "a detailed photograph" as an image.
         if (s === '') {
           throw new Error(`aditus: field "${key}" must be a non-empty URL string`)
+        }
+        if (!isMediaRef(s)) {
+          throw new Error(`aditus: field "${key}" must be a fetchable URL, got "${s}"`)
         }
         return s
       }

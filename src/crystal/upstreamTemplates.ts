@@ -253,4 +253,8 @@ export const UPSTREAM_DECLINED: Record<string, string> = {
     'a Node Basics tutorial on list iteration over z-image-turbo, not a new generation capability — batching belongs in Actum/runtime, not a flow.',
   templates_purz_batch_generation:
     'a Node Basics tutorial on batch/queue mechanics over z-image-turbo, not a new generation capability — batching belongs in Actum/runtime, not a flow.',
+  llm_qwen3_5_text_gen:
+    'i2t captioning over the Qwen3.5-9B text encoder — same shape as llm_qwen3vl_text_gen; i2t is already live via modus.chatgpt and qwen3-vl-caption, and a third caption flow over different weights is not a new capability.',
+  image_qwen_image_2_1_background_removal:
+    'the same Qwen-Image-2.1 edit subgraph qwen-image-2-1-edit-v1 already runs, with the prompt fixed to "Remove the background, and output a PNG image" — a preset prompt over a shipping flow is a UI preset, not a flow (AGENTS.md), and background removal is live via rmbg-v1.',
 }

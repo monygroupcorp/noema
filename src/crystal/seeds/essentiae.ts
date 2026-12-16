@@ -613,6 +613,49 @@ export const ESSENTIA_MOSS_IMAGE: Essentia = {
   mutatum: new Date('2026-11-21'),
 }
 
+// MOSS-Image — LAYOUT-GUIDED TEXT TO IMAGE. Same substrate as ESSENTIA_MOSS_IMAGE; the caller
+// draws the composition as boxes — where each object sits and what each piece of text says — and
+// the pod turns them into MOSS-Image's layout prompt (the official `image_moss_image_t2i_bboxes`
+// template, with its canvas widget replaced by a JSON input: there is no canvas on a pod). Each
+// box is `{x, y, width, height, metadata: {type: 'obj' | 'text', text?, desc}}` in output pixels,
+// background first and foreground last. Skip-layer guidance on layer 22 for the first half of
+// sampling is on, as the template ships it. categoria 'image'.
+export const ESSENTIA_MOSS_IMAGE_LAYOUT: Essentia = {
+  id: 'moss-image-layout',
+  nomen: 'MOSS-Image — layout-guided text to image',
+  descriptio: 'MOSS-Image text-to-image steered by a layout (familia \'moss-image\'): pass bounding boxes for each object and each run of text, and the image is composed to them. Pick it for posters, signage and anything whose composition must land where it was drawn; use moss-image for a plain prompt.',
+  genus: 'atomicus',
+  versio: '1.0.0',
+  contentHash: '',
+  ministerium: 'runpod',
+  canonica: true,
+  categoria: 'image',
+
+  fundamentumId: 'moss-image-comfyui',
+  fundamentumVersio: '1.0.0',
+
+  aditus: {
+    prompt:          { type: 'text',  required: true,  description: 'Description of the whole image — style, lighting, palette, mood. The boxes say where things go; this says what the picture is.' },
+    layout:          { type: 'text',  required: true,  description: 'The boxes, as a JSON array in output pixels, background first: [{"x":0,"y":56,"width":1024,"height":333,"metadata":{"type":"text","text":"MOSS","desc":"cream serif capitals across the top"}}, {"x":143,"y":184,"width":778,"height":840,"metadata":{"type":"obj","desc":"a kneeling knight in moss-covered armour"}}]. A text box renders its text verbatim; an obj box places what its desc describes.' },
+    character_boxes: { type: 'text',  required: false, default: '', description: 'Numbers of the obj boxes (1-based, in layout order) that are characters rather than objects, e.g. "1, 3".' },
+    negative_prompt: { type: 'text',  required: false, default: 'nsfw, worst quality, bad anatomy, watermark, jpeg artifact', description: 'What to avoid in the generated image' },
+    width:           { type: 'int',   required: false, default: 1024, description: 'Output width in pixels (multiples of 16) — the pixel space the boxes are drawn in' },
+    height:          { type: 'int',   required: false, default: 1024, description: 'Output height in pixels (multiples of 16) — the pixel space the boxes are drawn in' },
+    steps:           { type: 'int',   required: false, default: 25,   description: 'Sampling steps' },
+    guidance:        { type: 'float', required: false, default: 2.5,  description: 'KSampler cfg — how strongly the image follows the prompt' },
+    input_seed:      { type: 'int',   required: false,               description: 'Random seed — omit to shuffle' },
+  },
+  exitus: { image: { type: 'image', description: 'Generated image' } },
+
+  workflowTemplate: 'moss-image-layout',
+  workflowTemplateVersion: '1',
+  seedInputKey: 'input_seed',
+  defaultGenFlags: { batchSize: 1, seedStrategy: 'shuffle', seedPlaceholder: 88888888, privateMode: false, vramGb: 24 },
+
+  natum: new Date('2026-12-14'),
+  mutatum: new Date('2026-12-14'),
+}
+
 // Qwen-Image-2.1 — TEXT TO IMAGE. The official Comfy-Org template also wires an optional
 // Qwen3.5-9B prompt-enhancer LLM behind a `refine_prompt` switch that defaults off; this graph
 // omits that branch and encodes `prompt` directly, same simplification ESSENTIA_MOSS_IMAGE makes
@@ -1606,6 +1649,7 @@ export const CANONICAL_ESSENTIAE: Essentia[] = [
   ESSENTIA_KLEIN,
   ESSENTIA_MOSS_IMAGE_EDIT,
   ESSENTIA_MOSS_IMAGE,
+  ESSENTIA_MOSS_IMAGE_LAYOUT,
   ESSENTIA_MING_IMAGE_LAYER,
   ESSENTIA_QWEN_IMAGE_2_1,
   ESSENTIA_QWEN_IMAGE_2_1_EDIT,

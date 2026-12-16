@@ -281,6 +281,13 @@ export class ExecuteFlow implements Flow {
     )
   }
 
+  /** The next required Porta the gap-fill walk should ask for — schema order, first one
+   *  with no value yet. Shared by the walk itself and the step it renders, so the question
+   *  asked is always the field the next answer actually fills. */
+  private _nextUnfilledRequired(schema: Forma, aditus: Record<string, unknown>): [string, Forma[string]] | undefined {
+    return Object.entries(schema).find(([key, porta]) => porta.required && !(key in aditus))
+  }
+
   // ── handle ────────────────────────────────────────────────────────────────
 
   async handle(ctx: FlowContext, event: PrimitiveEvent): Promise<Step | Resolution> {
@@ -466,7 +473,7 @@ export class ExecuteFlow implements Flow {
         viaEditMarker = true
         state.editingField = undefined
       } else {
-        const firstRequired = Object.entries(modus.aditus).find(([k, p]) => p.required && !(k in state.aditus))
+        const firstRequired = this._nextUnfilledRequired(modus.aditus, state.aditus)
         if (!firstRequired) return this._buildConfigureStep(state)
         formValues = { [firstRequired[0]]: event.text }
       }
@@ -510,8 +517,8 @@ export class ExecuteFlow implements Flow {
       return this._buildConfigureStep(state)
     }
 
-    const stillMissing = Object.entries(modus.aditus).find(([k, p]) => p.required && !(k in state.aditus) && p.default === undefined)
-    if (stillMissing) {
+    const stillMissing = this._nextUnfilledRequired(modus.aditus, state.aditus)
+    if (stillMissing && stillMissing[1].default === undefined) {
       // Keep walking required fields with the sequential prompt (not the card).
       return this._buildConfigureStep(state, false)
     }
@@ -753,13 +760,21 @@ export class ExecuteFlow implements Flow {
   private async _buildConfigureStep(state: ExecuteFlowState, asCard = true): Promise<Step> {
     const modus = await this._resolveModus(state)
 
-    const fields = Object.entries(modus.aditus).map(([key, porta]) => ({
+    const toField = ([key, porta]: [string, Forma[string]]) => ({
       key,
       label: porta.description ?? key,
       type: porta.type,
       required: porta.required ?? false,
       default: porta.default,
-    }))
+    })
+
+    // Gap-fill asks one question at a time, so it carries only the field the next reply
+    // actually fills — never the full schema, which the legacy (no-`values`) render would
+    // otherwise read in declaration order regardless of what is already in state.aditus.
+    const nextUnfilled = !asCard ? this._nextUnfilledRequired(modus.aditus, state.aditus) : undefined
+    const fields = nextUnfilled
+      ? [toField(nextUnfilled)]
+      : Object.entries(modus.aditus).map(toField)
 
     return {
       primitives: [{
