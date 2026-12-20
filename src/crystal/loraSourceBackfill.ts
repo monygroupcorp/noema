@@ -56,7 +56,7 @@ export interface CivitaiMatch {
   evidence: string
 }
 
-/** The file name a `dest` path ends in (`models/loras/x.safetensors` → `x.safetensors`). */
+/** The file name a `dest` path ends in (`loras/x.safetensors` → `x.safetensors`). */
 export function destFile(dest: string): string {
   return dest.split('/').pop() ?? ''
 }

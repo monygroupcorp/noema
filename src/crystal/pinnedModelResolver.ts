@@ -45,7 +45,7 @@ function tokenOf(input: PinnedInput): string {
 function refFor(intella: Intella): ModelRef {
   const isLora = intella.genus === 'lora'
   const dest = isLora
-    ? `models/loras/${intella.slug ?? intella.id}.safetensors`
+    ? `loras/${intella.slug ?? intella.id}.safetensors`
     : intella.dest
   return { role: isLora ? 'lora' : intella.genus, id: intella.id, dest }
 }

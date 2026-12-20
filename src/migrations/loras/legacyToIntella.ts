@@ -496,16 +496,21 @@ function consolidateAccess(
   return { kind: 'public' }
 }
 
+// Relative to comfyrunner.py's own COMFYUI_DIR/models/ root — _model_path() in that script
+// already joins "models" onto this value, so a leading "models/" here double-nests the file
+// under models/models/... where ComfyUI's folder_paths scanner never looks (noema
+// user-request-failures-20261219: this is why every LoRA migrated through this path landed
+// invisible to ComfyUI, failing "Unable to find lora with name '<slug>'" on first use).
 function defaultDestFor(genus: Genus, slug: string): string {
   switch (genus) {
-    case 'lora':       return `models/loras/${slug}.safetensors`
-    case 'model':      return `models/checkpoints/${slug}.safetensors`
-    case 'vae':        return `models/vae/${slug}.safetensors`
-    case 'controlnet': return `models/controlnet/${slug}.safetensors`
-    case 'embedding':  return `models/embeddings/${slug}.pt`
-    case 'upscaler':   return `models/upscale_models/${slug}.pth`
-    case 'audio':      return `models/audio/${slug}`
-    case 'video':      return `models/video/${slug}`
-    case 'llm':        return `models/llm/${slug}`
+    case 'lora':       return `loras/${slug}.safetensors`
+    case 'model':      return `checkpoints/${slug}.safetensors`
+    case 'vae':        return `vae/${slug}.safetensors`
+    case 'controlnet': return `controlnet/${slug}.safetensors`
+    case 'embedding':  return `embeddings/${slug}.pt`
+    case 'upscaler':   return `upscale_models/${slug}.pth`
+    case 'audio':      return `audio/${slug}`
+    case 'video':      return `video/${slug}`
+    case 'llm':        return `llm/${slug}`
   }
 }

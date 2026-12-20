@@ -6,8 +6,9 @@
 // `AITK_BASE_PRESETS` (`src/crystal/aitkConfig.ts`) — a fixed, in-house registry, unlike a
 // pinned upstream model id. `resolveBasePreset` throws a plain Error for a key it does not
 // know, and that used to surface deep inside the cursor (after a pod may already be
-// provisioning) as an unhandled `internal.error` 500 — found live on production:
-// baseModel 'qwen-image-2.1' exists only on an unmerged branch, not here.
+// provisioning) as an unhandled `internal.error` 500 — found live on production: baseModel
+// 'qwen-image-2.1' was unrecognized at the time (it has since shipped as a real preset, so
+// this suite now exercises the refusal against a baseModel that stays fictional on purpose).
 //
 // `invokeFlow` now refuses it HERE, above the `Inceptio` literal, same boundary and
 // "costs nothing" reasoning as the numeric-constraint check (`portaConstraintRefusal.test.ts`).
@@ -55,13 +56,13 @@ function harness() {
 test('an unrecognized baseModel is refused as input.invalid_aditus, not an unhandled 500', async () => {
   const h = harness()
   await assert.rejects(
-    () => h.api.invokeFlow(CALLER, { modusId: MODUS_AITOOLKIT_TRAINING.id }, { ...BASE_ADITUS, baseModel: 'qwen-image-2.1' }),
+    () => h.api.invokeFlow(CALLER, { modusId: MODUS_AITOOLKIT_TRAINING.id }, { ...BASE_ADITUS, baseModel: 'definitely-unknown-base-xyz' }),
     (err: unknown) => {
       assert.ok(err instanceof ApiError, 'refused as a request error, not a 500')
       assert.equal(err.code, 'input.invalid_aditus')
       assert.equal(err.httpStatus, 422)
       assert.equal((err.toBody().details as { porta?: string })?.porta, 'baseModel')
-      assert.equal((err.toBody().details as { value?: string })?.value, 'qwen-image-2.1')
+      assert.equal((err.toBody().details as { value?: string })?.value, 'definitely-unknown-base-xyz')
       return true
     },
   )

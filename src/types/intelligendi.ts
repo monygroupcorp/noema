@@ -186,7 +186,7 @@ export interface Intella {
   /**
    * The ComfyUI LoRA filename token — what goes in <lora:slug:weight>.
    * Typically the filename stem: 'my-lora' → <lora:my-lora:1.0>
-   * Also used as the download dest stem: models/loras/{slug}.safetensors
+   * Also used as the download dest stem: loras/{slug}.safetensors
    */
   slug?: string
   /** Visibility — who can activate this LoRA via trigger words */

@@ -211,7 +211,7 @@ export const INTELLA_LORA_ARMORED_DRESS: Intella = {
     },
   ],
   dest: 'loras/armored_dress_V02.safetensors',
-  // slug = the on-disk filename stem (models/loras/{slug}.safetensors); REQUIRED — the trigger
+  // slug = the on-disk filename stem (loras/{slug}.safetensors); REQUIRED — the trigger
   // resolver builds `<lora:{slug}:weight>` and skips any LoRA without one, so omitting it makes
   // the LoRA un-triggerable (the 2026-06-09 live bug).
   slug: 'armored_dress_V02',

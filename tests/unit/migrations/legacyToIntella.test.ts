@@ -294,3 +294,22 @@ test('familia: unknown checkpoint → baseIntellaId=intella.unknown-base, no fam
   assert.equal('familia' in intella, false, 'unknown base must not write a familia key at all')
   assert.ok(log.warnings.some(w => w.includes('FAMILIA_BY_BASE_INTELLA_ID')), 'unmapped-base warning emitted')
 })
+
+// user-request-failures-20261219: `dest` is relative to comfyrunner.py's own
+// COMFYUI_DIR/models/ root (_model_path() there already joins "models" onto it) — a
+// leading "models/" here double-nests the download under models/models/..., invisible to
+// ComfyUI's folder_paths scanner. This regressed silently for 247 of 300 live LoRA records
+// (every one `defaultDestFor` built) until a user's generation requests surfaced it as
+// "Unable to find lora with name '<slug>'".
+test('dest: lora stem has no leading "models/" (comfyrunner.py already joins that on)', () => {
+  const doc: LegacyLoraDoc = {
+    _id: 'd4d4d4d4d4d4d4d4d4d4d4d4',
+    slug: 'destcheckflux', triggerWords: ['destcheckflux'],
+    defaultWeight: 1.0, checkpoint: 'FLUX',
+    createdBy: 'anima-x',
+    importedFrom: { source: 'platform-training', importedAt: new Date() },
+    createdAt: new Date(),
+  }
+  const { intella } = legacyToIntella(doc, LOOKUPS)
+  assert.equal(intella.dest, 'loras/destcheckflux.safetensors')
+})
