@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyError } from '../../../src/lib/classifyError.js'
+import { classifyError, isTerminalLoraMissingFailure } from '../../../src/lib/classifyError.js'
 
 // ---------------------------------------------------------------------------
 // Test 1 — insufficient funds
@@ -284,6 +284,7 @@ test('classifyError: no sentence claims credits were not charged — it cannot s
     'Training pod launch exhausted 3 attempts without reaching an SSH-reachable host',
     'aitoolkit training error at step 0: cuDNN error: CUDNN_STATUS_NOT_INITIALIZED',
     'a brand new failure nobody has classified',
+    "Unable to find lora with name 'chudbudflux'",
   ]
   for (const raw of corpus) {
     const sentence = classifyError(new Error(raw))
@@ -325,4 +326,24 @@ test('classifyError: the MODEL_UNFETCHABLE code alone reads the same way, withou
 test('classifyError: an addressless model is not mistaken for a mis-set-up workflow', () => {
   const result = classifyError(new Error("'Drifella' has no downloadable file yet — leave out its trigger word or unpin it, then run again"))
   assert.notEqual(result, "This workflow isn't set up correctly. Please contact support.")
+})
+
+// ---------------------------------------------------------------------------
+// comfyrunner's lora-missing RuntimeError, verbatim — a real missing/misnamed registry
+// entry after the one in-job race-retry already failed, not a generic execution fluke.
+// ---------------------------------------------------------------------------
+
+test('classifyError: a lora still missing after the race-retry names the model, not "Generation failed"', () => {
+  const result = classifyError(new Error("Unable to find lora with name 'chudbudflux'"))
+  assert.equal(result, "The model 'chudbudflux' this run needs couldn't be found. Please contact support.")
+  assert.notEqual(result, 'Generation failed on the pod — try again.')
+  assert.notEqual(result, 'Something went wrong. Please try again.')
+})
+
+test('classifyError: isTerminalLoraMissingFailure is true for the lora-missing error', () => {
+  assert.equal(isTerminalLoraMissingFailure(new Error("Unable to find lora with name 'animalcrossingflux'")), true)
+})
+
+test('classifyError: isTerminalLoraMissingFailure is false for unrelated failures', () => {
+  assert.equal(isTerminalLoraMissingFailure(new Error('comfyrunner job failed: out of memory')), false)
 })

@@ -60,6 +60,19 @@ export function isTerminalTrainingFailure(err: unknown): boolean {
   return TRAINING_FAILURE_PATTERN.test(msg)
 }
 
+/** comfyrunner.py raises this verbatim (see its `_LORA_MISSING_RE`) once a lora is still
+ *  missing from ComfyUI's own listing after the one race-retry it already gives a
+ *  just-downloaded model. Whatever is wrong with the registry entry at that point is wrong
+ *  on the next attempt too, so this is named ahead of EXECUTE_COPY's "try again". */
+const LORA_MISSING_PATTERN = /Unable to find lora with name '([^']*)'/
+
+/** True for the terminal lora-missing case LORA_MISSING_PATTERN names: identical retry
+ *  fails the same way, so a caller must not offer to retry it. */
+export function isTerminalLoraMissingFailure(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return LORA_MISSING_PATTERN.test(msg)
+}
+
 /** Maps low-level infra error messages to user-facing copy. */
 export function classifyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
@@ -82,6 +95,12 @@ export function classifyError(err: unknown): string {
   // be a lie; this is the operator's to fix.
   if (/modus.*not found/i.test(msg) || /No URL for model/i.test(msg) || /MODEL_NOT_RESOLVED/.test(msg))
     return "This workflow isn't set up correctly. Please contact support."
+
+  const loraMissing = LORA_MISSING_PATTERN.exec(msg)
+  if (loraMissing) {
+    const name = loraMissing[1] ? `'${loraMissing[1]}' ` : ''
+    return `The model ${name}this run needs couldn't be found. Please contact support.`
+  }
 
   if (
     /RunPod pod provision failed/i.test(msg) ||
