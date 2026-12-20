@@ -494,8 +494,8 @@ export class TelegramAllocutio implements Omit<Allocutio, 'parse' | 'resolve' | 
       const queued = this.bulletins.pendingModelsFor(chatId)
       if (queued.length > 0) {
         const pinnedModels = queued.map(m => m.genus === 'lora'
-          ? { role: 'lora',       id: m.intellaId, dest: `models/loras/${m.intellaId}.safetensors` }
-          : { role: 'checkpoint', id: m.intellaId, dest: `models/checkpoints/${m.intellaId}.safetensors` })
+          ? { role: 'lora',       id: m.intellaId, dest: `loras/${m.intellaId}.safetensors` }
+          : { role: 'checkpoint', id: m.intellaId, dest: `checkpoints/${m.intellaId}.safetensors` })
         state = { ...(state ?? {}), pinnedModels }
         this.bulletins.clearPendingFor(chatId)
       }

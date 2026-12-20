@@ -449,18 +449,25 @@ sizeGb: number                                        // total (primary + satell
 
 ### `defaultDestFor(genus, slug)` convention
 
+`dest` is relative to comfyrunner.py's own `COMFYUI_DIR/models/` root — `_model_path()` in that
+script already joins `models/` onto this value, so it must NOT start with `models/` itself (a
+leading `models/` here double-nests the file under `models/models/...`, where ComfyUI's
+`folder_paths` scanner never looks — this is exactly how `user-request-failures-20261219` found
+247 of 300 LoRA registry records invisible to their own pods, failing "Unable to find lora with
+name '<slug>'" on first use).
+
 ```ts
 function defaultDestFor(genus: Genus, slug: string): string {
   switch (genus) {
-    case 'lora':        return `models/loras/${slug}.safetensors`
-    case 'model':       return `models/checkpoints/${slug}.safetensors`
-    case 'vae':         return `models/vae/${slug}.safetensors`
-    case 'controlnet':  return `models/controlnet/${slug}.safetensors`
-    case 'embedding':   return `models/embeddings/${slug}.pt`
-    case 'upscaler':    return `models/upscale_models/${slug}.pth`
-    case 'audio':       return `models/audio/${slug}`
-    case 'video':       return `models/video/${slug}`
-    case 'llm':         return `models/llm/${slug}`
+    case 'lora':        return `loras/${slug}.safetensors`
+    case 'model':       return `checkpoints/${slug}.safetensors`
+    case 'vae':         return `vae/${slug}.safetensors`
+    case 'controlnet':  return `controlnet/${slug}.safetensors`
+    case 'embedding':   return `embeddings/${slug}.pt`
+    case 'upscaler':    return `upscale_models/${slug}.pth`
+    case 'audio':       return `audio/${slug}`
+    case 'video':       return `video/${slug}`
+    case 'llm':         return `llm/${slug}`
   }
 }
 ```

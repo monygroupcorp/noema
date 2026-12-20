@@ -29,7 +29,7 @@ const KLEIN: Intella = {
   nomen: 'Impresstation Klein',
   genus: 'lora' as IntellaGenus,
   sources: [{ provenance: 'miladystation', uri: 'https://example.com/impresstation-klein.safetensors' }],
-  dest: 'models/loras/impresstation_klein.safetensors',
+  dest: 'loras/impresstation_klein.safetensors',
   slug: 'impresstation_klein',
   trigger: 'stationthis',
   canonica: true,
@@ -49,7 +49,7 @@ function makeStore(records: Intella[]): Intellarum {
   }
 }
 
-const CANONICAL = { role: 'lora', id: 'intella.impresstation-klein', dest: 'models/loras/impresstation_klein.safetensors' }
+const CANONICAL = { role: 'lora', id: 'intella.impresstation-klein', dest: 'loras/impresstation_klein.safetensors' }
 
 // ── The resolver: id | slug | trigger all collapse to the same canonical ModelRef ──
 

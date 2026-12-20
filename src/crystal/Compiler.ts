@@ -537,7 +537,7 @@ export class Compiler {
     if (applied.length === 0) return []
     // Skip placeholder IDs (inline tags resolved against the cached map alone).
     const real = applied.filter(a => a.intellaId !== 'INLINE_TAG')
-    return real.map(a => ({ role: 'lora', id: a.intellaId, dest: `models/loras/${a.basename}.safetensors` }))
+    return real.map(a => ({ role: 'lora', id: a.intellaId, dest: `loras/${a.basename}.safetensors` }))
   }
 
   private async _resolveModels(
