@@ -6,7 +6,7 @@ import { ownedAditusVerdict, type OwnedResourceStores } from '../../execution/ow
 import type { Signorum } from '../../types/significandi.js'
 import type { Actorum, ActumCompletor, Cursorum } from '../../types/cursus.js'
 import type { ActumInceptor } from '../../execution/ActumInceptor.js'
-import { classifyError, isTerminalTrainingFailure } from '../../lib/classifyError.js'
+import { classifyError, isTerminalTrainingFailure, isTerminalLoraMissingFailure } from '../../lib/classifyError.js'
 import { dispatchInceptio } from '../../execution/dispatchInceptio.js'
 import { isMediaRef } from '../../crystal/MediaFetcher.js'
 import { useTermsVerdict, type TermsAcceptance } from '../../crystal/useTerms.js'
@@ -330,10 +330,11 @@ export class ExecuteFlow implements Flow {
       // was never coming — the only exits were /cancel and /make.
       state.step = 'CONFIGURE'
       state.actumId = undefined
-      // A training run that died inside the job itself (e.g. a cuDNN error at step 0) fails
+      // A training run that died inside the job itself (e.g. a cuDNN error at step 0), or a
+      // lora still missing from ComfyUI's own listing after its one race-retry, fails
       // identically on retry. Offering "Try again" there would contradict the terminal copy
-      // classifyError just gave the user, so it is left out for this one failure mode.
-      const terminal = isTerminalTrainingFailure(result.error)
+      // classifyError just gave the user, so it is left out for these failure modes.
+      const terminal = isTerminalTrainingFailure(result.error) || isTerminalLoraMissingFailure(result.error)
       return {
         primitives: [{
           kind: 'Detail',
