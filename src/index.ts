@@ -421,7 +421,11 @@ async function main(): Promise<void> {
   }
 
   // 1. Connect MongoDB
-  const mongo = new MongoClient(MONGODB_URI as string)
+  // socketTimeoutMS: the driver default is 0 (no socket timeout), so a connection left in a
+  // bad state by an Atlas failover or a silent network drop can strand an in-flight op
+  // forever — no error, no log, nothing — while every other pooled connection keeps serving
+  // fine. Bounding it turns an invisible permanent hang into a normal, retryable failure.
+  const mongo = new MongoClient(MONGODB_URI as string, { socketTimeoutMS: 45_000 })
   await mongo.connect()
   log.info('MongoDB connected')
   await ensureIndexes(mongo.db(DB_NAME))
