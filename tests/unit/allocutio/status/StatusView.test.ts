@@ -127,6 +127,34 @@ test('YOUR GENS: queued gen with ETA', () => {
   assert.match(text, /Chat — queued on @carol's studio — ETA 30s/)
 })
 
+test('YOUR GENS: a running gen carries the same stage vocabulary the web run view shows (first-image-honest-wait)', () => {
+  const { text } = StatusView.render({
+    ...empty,
+    gens: [{
+      actumId: 'act-1',
+      modusLabel: 'Flux Schnell',
+      heldImpetus: 0n,
+      studio: { id: 'mat-1', hostLabel: '@bob', isOwn: false },
+      status: 'agens',
+      elapsedMs: 12_000,
+      stageLabel: 'generating',
+    }],
+  })
+  assert.match(text, /Flux Schnell — running on @bob's studio — generating · 12s elapsed/)
+})
+
+test('YOUR GENS: no stageLabel reads exactly as before — no stray separator', () => {
+  const { text } = StatusView.render({
+    ...empty,
+    gens: [{
+      actumId: 'act-1', modusLabel: 'Flux Schnell', heldImpetus: 0n,
+      studio: { id: 'mat-1', hostLabel: '@bob', isOwn: false }, status: 'agens', elapsedMs: 12_000,
+    }],
+  })
+  assert.match(text, /Flux Schnell — running on @bob's studio — 12s elapsed/)
+  assert.ok(!text.includes('undefined'))
+})
+
 test('YOUR STUDIOS: idle studio with warm window + bulletin link', () => {
   const { text, keyboard } = StatusView.render({
     ...empty,

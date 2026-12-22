@@ -74,10 +74,13 @@ function genLine(g: GenEntry): string {
   const where = g.studio
     ? (g.studio.isOwn ? 'your studio' : `${g.studio.hostLabel}'s studio`)
     : 'pending'
+  // The same 5-stage vocabulary the web run view shows (first-image-honest-wait) —
+  // "the same stages" on both surfaces by construction, not by two hand-kept copies.
+  const stage = g.stageLabel ? `${g.stageLabel} · ` : ''
   const timing =
-    g.status === 'agens' && g.elapsedMs !== undefined ? `${fmtDur(g.elapsedMs)} elapsed` :
-    g.etaMs !== undefined ? `ETA ${fmtDur(g.etaMs)}` :
-    g.status === 'nascens' ? 'queued' : 'running'
+    g.status === 'agens' && g.elapsedMs !== undefined ? `${stage}${fmtDur(g.elapsedMs)} elapsed` :
+    g.etaMs !== undefined ? `${stage}ETA ${fmtDur(g.etaMs)}` :
+    g.status === 'nascens' ? `${stage}queued` : `${stage}running`
   const held = g.heldImpetus > 0n ? ` — holding ${formatImpetus(g.heldImpetus)}` : ''
   return `${g.modusLabel} — ${g.status === 'agens' ? 'running on' : 'queued on'} ${where} — ${timing}${held}`
 }

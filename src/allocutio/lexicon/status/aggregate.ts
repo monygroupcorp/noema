@@ -22,6 +22,8 @@ import type { Modorum } from '../../../types/modus.js'
 import type { ActumIndexStore } from '../../../types/actumIndex.js'
 import type { AuctorKey } from '../../../flow/types.js'
 import { IMPETUS_USD_RATE } from '../../../ledger/rates.js'
+import { STAGE_LABELS, phaseToStage } from '../../../execution/progressus.js'
+import type { EtaEstimator } from '../../../execution/etaEstimator.js'
 import type { StatusSnapshot, GenEntry, StudioEntry, RecentSettlement } from './types.js'
 
 export interface StatusAggregateDeps {
@@ -42,6 +44,10 @@ export interface StatusAggregateDeps {
    *  holds, so `/status` answers "where am I?" without the user opening the run. Absent →
    *  a queued gen reads as pending, exactly as it did before the line existed. */
   vocator?: { place(actumId: string): Promise<{ place: number; depth: number } | null> }
+  /** Optional ETA source (first-image-honest-wait). When present, each gen row carries an
+   *  honest `etaMs` derived from recent completed runs of its modus. Absent → no ETA on any
+   *  row, exactly as it read before the estimator existed — never a guess in its place. */
+  etaEstimator?: Pick<EtaEstimator, 'estimate'>
 }
 
 export interface StatusAggregateInput {
@@ -191,6 +197,16 @@ async function buildGens(deps: StatusAggregateDeps, actumIds: string[]): Promise
       ? await deps.vocator?.place(a.id).catch(() => null) ?? null
       : null
 
+    // The same 5-stage vocabulary the web run view shows (first-image-honest-wait): the Actum's
+    // own progressus tail, if it has reported one yet — a `nascens` gen with no timeline reads
+    // `queued` (stage 0), the lifecycle's own starting phase.
+    const latestPhase = a.progressus?.at(-1)?.phase ?? 'queued'
+    const stageLabel = STAGE_LABELS[phaseToStage(latestPhase)]
+
+    // An honest ETA (first-image-honest-wait) — only when the deployment wired an estimator,
+    // and only ever what it actually calibrated; `undefined` renders no countdown, not a guess.
+    const etaMs = await deps.etaEstimator?.estimate(a.modusId, latestPhase, a.progressus ?? [], new Date()).catch(() => undefined)
+
     rows.push({
       actumId: a.id,
       modusLabel,
@@ -202,6 +218,8 @@ async function buildGens(deps: StatusAggregateDeps, actumIds: string[]): Promise
       status: a.status,
       ...(elapsedMs !== undefined ? { elapsedMs } : {}),
       ...(queue ? { queue } : {}),
+      ...(stageLabel ? { stageLabel } : {}),
+      ...(etaMs !== undefined ? { etaMs } : {}),
     })
   }
   return rows

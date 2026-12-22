@@ -71,6 +71,16 @@ test('onProgressus: a step-counted execution (training) renders a training live 
   assert.deepEqual(s.snapshot().live, { kind: 'generating' })
 })
 
+test('onProgressus: a calibrated etaMs on a plain (non-training) execution rides the generating live line (first-image-honest-wait)', () => {
+  const s = new PodSession('host-1')
+  s.onProgressus(prog({ phase: 'provisioning', pod: { podId: 'p', gpuType: 'RTX 4090', costPerHr: 0.69 } }), 0)
+  s.onProgressus(prog({ phase: 'executing', etaMs: 12_000 }), 100)
+  assert.deepEqual(s.snapshot().live, { kind: 'generating', etaMs: 12_000 })
+  // no etaMs on the frame → no etaMs key at all, not an explicit `undefined`
+  s.onProgressus(prog({ phase: 'executing' }), 200)
+  assert.deepEqual(s.snapshot().live, { kind: 'generating' })
+})
+
 test('onProgressus: warm reuse (warm-pod-found) is 🔥-only — never journaled', () => {
   const s = new PodSession('host-1')
   // A warm reuse: provisioning WITH a pod + the warm message. No hunt preceded it.

@@ -142,6 +142,81 @@ test('gens: nascens + agens included; completus filtered out', async () => {
   assert.equal(snap.gens[0].modusLabel, 'Flux Schnell')
 })
 
+test('gens: a running gen carries the web run view\'s own stage label (first-image-honest-wait)', async () => {
+  const deps = makeDeps()
+  await deps.modorum.register({
+    id: 'm.flux', nomen: 'Flux Schnell', genus: 'atomicus', versio: '1.0.0',
+    contentHash: 'h', aditus: {}, exitus: {}, canonica: true,
+    auctor: { animaId: 'anima-author' }, natum: new Date(), mutatum: new Date(),
+  })
+  await deps.actorum.create({
+    id: 'a-r', modusId: 'm.flux', modusVersiono: '1.0.0', impetus: 100n, signaConsumed: [],
+    aditus: {}, status: 'agens', expirat: new Date(Date.now() + 60_000),
+    progressus: [{ phase: 'provisioning', at: new Date(0) }, { phase: 'executing', at: new Date(1000) }],
+  })
+  const snap = await aggregateStatus(deps, { auctorKey: ALICE, inFlightActumIds: ['a-r'] })
+  assert.equal(snap.gens[0].stageLabel, 'generating', 'the SAME 5-stage vocabulary the web run view shows')
+})
+
+test('gens: no progressus yet reads as the lifecycle\'s own starting stage, not absent', async () => {
+  const deps = makeDeps()
+  await deps.modorum.register({
+    id: 'm.flux', nomen: 'Flux Schnell', genus: 'atomicus', versio: '1.0.0',
+    contentHash: 'h', aditus: {}, exitus: {}, canonica: true,
+    auctor: { animaId: 'anima-author' }, natum: new Date(), mutatum: new Date(),
+  })
+  await deps.actorum.create({
+    id: 'a-q', modusId: 'm.flux', modusVersiono: '1.0.0', impetus: 100n, signaConsumed: [],
+    aditus: {}, status: 'nascens', expirat: new Date(Date.now() + 60_000),
+  })
+  const snap = await aggregateStatus(deps, { auctorKey: ALICE, inFlightActumIds: ['a-q'] })
+  assert.equal(snap.gens[0].stageLabel, 'admitted')
+})
+
+test('gens: etaEstimator absent from deps → no etaMs on any row (never a guess)', async () => {
+  const deps = makeDeps()
+  await deps.modorum.register({
+    id: 'm.flux', nomen: 'Flux Schnell', genus: 'atomicus', versio: '1.0.0',
+    contentHash: 'h', aditus: {}, exitus: {}, canonica: true,
+    auctor: { animaId: 'anima-author' }, natum: new Date(), mutatum: new Date(),
+  })
+  await deps.actorum.create({
+    id: 'a-r', modusId: 'm.flux', modusVersiono: '1.0.0', impetus: 100n, signaConsumed: [],
+    aditus: {}, status: 'agens', expirat: new Date(Date.now() + 60_000),
+  })
+  const snap = await aggregateStatus(deps, { auctorKey: ALICE, inFlightActumIds: ['a-r'] })
+  assert.equal(snap.gens[0].etaMs, undefined)
+})
+
+test('gens: etaEstimator present + enough recent completed runs → etaMs calibrated from them', async () => {
+  const deps = makeDeps()
+  const { EtaEstimator } = await import('../../../../src/execution/etaEstimator.js')
+  await deps.modorum.register({
+    id: 'm.flux', nomen: 'Flux Schnell', genus: 'atomicus', versio: '1.0.0',
+    contentHash: 'h', aditus: {}, exitus: {}, canonica: true,
+    auctor: { animaId: 'anima-author' }, natum: new Date(), mutatum: new Date(),
+  })
+  // 3 recent completed runs of the same modus, each spending 10s in 'executing'.
+  for (let i = 0; i < 3; i++) {
+    await deps.actorum.create({
+      id: `done-${i}`, modusId: 'm.flux', modusVersiono: '1.0.0', impetus: 100n, signaConsumed: [],
+      aditus: {}, status: 'completus', expirat: new Date(Date.now() + 60_000),
+      completum: new Date(1000 + i), phaseDurations: { executing: 10_000 },
+    })
+  }
+  await deps.actorum.create({
+    id: 'a-r', modusId: 'm.flux', modusVersiono: '1.0.0', impetus: 100n, signaConsumed: [],
+    aditus: {}, status: 'agens', expirat: new Date(Date.now() + 60_000),
+    progressus: [{ phase: 'executing', at: new Date(Date.now()) }],
+  })
+  const snap = await aggregateStatus(
+    { ...deps, etaEstimator: new EtaEstimator(deps.actorum) },
+    { auctorKey: ALICE, inFlightActumIds: ['a-r'] },
+  )
+  assert.ok(snap.gens[0].etaMs !== undefined, 'calibrated off 3 recent completed runs')
+  assert.ok(snap.gens[0].etaMs! <= 10_000, 'no more than the average executing dwell-time')
+})
+
 test('held: a locked reservation is summed into heldImpetus, GenEntry carries its own hold', async () => {
   const deps = makeDeps()
   await deps.modorum.register({

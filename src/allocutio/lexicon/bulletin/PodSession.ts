@@ -144,7 +144,7 @@ export class PodSession {
         // progress line (step/ETA); a plain inference execution stays "Generating…".
         this.live = p.progress?.unit === 'steps'
           ? { kind: 'training', step: p.progress.done, total: p.progress.total, etaMs: p.etaMs }
-          : { kind: 'generating' }
+          : { kind: 'generating', ...(p.etaMs !== undefined ? { etaMs: p.etaMs } : {}) }
         this._phase = 'ready'
         return
       case 'uploading':

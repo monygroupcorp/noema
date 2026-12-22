@@ -87,7 +87,7 @@ function liveLine(live: LiveState): string {
     case 'downloading':  return c.downloading(live.n, live.m, live.slow)
     case 'plugins':      return c.plugins
     case 'reloading':    return c.reloading
-    case 'generating':   return c.generating
+    case 'generating':   return c.generating(live.etaMs !== undefined ? fmtDur(live.etaMs) : undefined)
     case 'training':     return c.training(live.step, live.total, live.etaMs !== undefined ? fmtDur(live.etaMs) : undefined)
     case 'saving':       return c.saving
   }

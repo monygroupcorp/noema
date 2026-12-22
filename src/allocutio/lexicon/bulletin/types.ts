@@ -35,7 +35,9 @@ export type LiveState =
   | { kind: 'downloading'; n?: number; m?: number; slow: boolean }
   | { kind: 'plugins' }
   | { kind: 'reloading' }
-  | { kind: 'generating' }
+  // `etaMs`: historical-average estimate once calibrated (first-image-honest-wait) — a plain
+  // inference run reports no live rate (no per-step tick), unlike `training` below.
+  | { kind: 'generating'; etaMs?: number }
   | { kind: 'training'; step?: number; total?: number; etaMs?: number } // a step-counted run (e.g. LoRA training)
   | { kind: 'saving' }
 
