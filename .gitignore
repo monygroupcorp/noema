@@ -78,6 +78,7 @@ docs/ops/*
 !docs/ops/production-deploy.md
 !docs/ops/staging-deploy.md
 !docs/ops/origin-firewall-cloudflare.md
+!docs/ops/failure-modes.md
 !docs/benchmarks/
 docs/benchmarks/*
 !docs/benchmarks/2026-05-06-runpod-vs-vastai-shootout.md

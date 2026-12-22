@@ -20,7 +20,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  FAILURE_MODES, INFRA_RETRY_PATTERNS, QUIT_PATTERNS, failureStage, failureText, retryVerdict,
+  FAILURE_MODES, INFRA_RETRY_PATTERNS, QUIT_PATTERNS, failureClass, failureStage, failureText, retryVerdict,
 } from '../../../src/lib/retryVerdict.js'
 import { EXPIRED_ERROR, SILENT_POD_ERROR } from '../../../src/crystal/expiryReaper.js'
 
@@ -56,6 +56,7 @@ const QUIT_CASES: Array<[string, string]> = [
   ['job failed on the pod', 'comfyrunner job failed: exit code 1'],
   ['execution error in the trainer', 'execution failed: cuDNN error CUDNN_STATUS_EXECUTION_FAILED'],
   ['out of memory', 'CUDA out of memory'],
+  ['lora missing', "Unable to find lora with name 'xyz-lora'"],
   // noema-390: three modes the table had no row for until the MiniMax H3 bring-up. Each
   // already got 'quit' as the unmatched default, so naming them changes no verdict — see
   // the parity test below.
@@ -131,6 +132,7 @@ const STAGE_CASES: Array<[string, string, string | undefined]> = [
   ['full disk during the weight download', 'model download failed: wget returned non-zero exit status 3', 'download'],
   ['throttled', 'download throttled to 3.1 MB/s (min 12)', 'download'],
   ['job failed on the pod', 'comfyrunner job failed: exit code 1', 'execute'],
+  ['lora missing', "Unable to find lora with name 'xyz-lora'", 'execute'],
   // The two honest blanks: the outer deadline elapsing says WHEN, never WHERE, and an
   // unrecognised failure is exactly that.
   ['actum expired', EXPIRED_ERROR, undefined],
@@ -196,4 +198,24 @@ test('the derived views are the table, partitioned — no row is lost or duplica
   assert.equal(INFRA_RETRY_PATTERNS.length + QUIT_PATTERNS.length, FAILURE_MODES.length)
   const names = FAILURE_MODES.map(r => r.nomen)
   assert.equal(new Set(names).size, names.length, 'two rows share a name')
+})
+
+// =============================================================================
+// failureClass — the third reader: a stable name to group an alert or a report by
+// =============================================================================
+
+test('failureClass names the matching row, for infra and quit alike', () => {
+  assert.equal(failureClass(new Error('RunPod pod provision failed: no capacity')), 'provision-failed')
+  assert.equal(failureClass(SILENT_POD_ERROR), 'silent-pod')
+  assert.equal(failureClass(new Error("Unable to find lora with name 'xyz-lora'")), 'lora-missing')
+  assert.equal(failureClass(EXPIRED_ERROR), 'actum-expired')
+})
+
+test('failureClass honours the typed ip-less marker even when the message says nothing', () => {
+  assert.equal(failureClass(Object.assign(new Error('bail'), { iplessHost: true })), 'ipless-host')
+})
+
+test('failureClass is honestly unclassified for a failure no row recognises', () => {
+  assert.equal(failureClass(new Error('a brand new failure nobody has classified')), 'unclassified')
+  assert.equal(failureClass(undefined), 'unclassified')
 })

@@ -613,6 +613,94 @@ test('fail emits its wide event with no trace context — a swept run still reac
 })
 
 // ---------------------------------------------------------------------------
+// The operator alert: one failed run, named for whoever is watching the fleet
+//
+// `fail()` is the single choke point every failure rail reaches. This asserts that
+// reaching it — however it was reached — names the flow, WHERE it died, the closed
+// failure class, and the refund, on the bus, so an admin-channel adapter can be wired
+// to it later without `fail()` ever having to know one exists.
+// ---------------------------------------------------------------------------
+
+test('fail sends an operator alert naming flow, stage, error class and refund', async () => {
+  const actum = makeActum({ id: 'act-lora', modusId: 'mod-1', modusVersiono: '1.0.0', impetus: 500n, status: 'agens' })
+  const acta = makeActa(actum)
+  const modorum = new MemoryModorum()
+  await modorum.register({ ...LEDGER_MODUS })
+  const completor = new ActumCompletor({ acta, signorum: makeSignorum(), modorum })
+
+  const seen: Array<Record<string, unknown>> = []
+  const onAlert = (e: unknown) => { seen.push(e as Record<string, unknown>) }
+  bus.on('operator.alert', onAlert)
+  try {
+    await completor.fail(actum, "Unable to find lora with name 'xyz-lora'")
+  } finally {
+    bus.off('operator.alert', onAlert)
+  }
+
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].actumId, 'act-lora')
+  assert.equal(seen[0].modusId, 'mod-1')
+  assert.equal(seen[0].modusNomen, 'Flux Schnell')
+  assert.equal(seen[0].stage, 'execute')
+  assert.equal(seen[0].errorClass, 'lora-missing')
+  assert.equal(seen[0].refund, '500')
+  assert.equal(seen[0].message, "Unable to find lora with name 'xyz-lora'")
+})
+
+test('fail sends an operator alert even with no modorum wired — flow id stands in for the name', async () => {
+  const actum = makeActum({ id: 'act-bare', impetus: 100n, status: 'agens' })
+  const acta = makeActa(actum)
+  const completor = new ActumCompletor({ acta, signorum: makeSignorum() })
+
+  const seen: Array<Record<string, unknown>> = []
+  const onAlert = (e: unknown) => { seen.push(e as Record<string, unknown>) }
+  bus.on('operator.alert', onAlert)
+  try {
+    await completor.fail(actum, 'a brand new failure nobody has classified')
+  } finally {
+    bus.off('operator.alert', onAlert)
+  }
+
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].modusNomen, undefined)
+  assert.equal(seen[0].errorClass, 'unclassified')
+  assert.equal(seen[0].stage, undefined)
+  assert.equal(seen[0].refund, '100')
+})
+
+// ---------------------------------------------------------------------------
+// Money-safety across every named failure stage: a failed run never leaves the
+// payer's net balance changed, whether it died before the job ran, during the model
+// download, on a missing LoRA inside the job, or because the webhook never arrived.
+// `fail()`'s release-only path makes no exception for any of these — it is the SAME
+// unconditional `signorum.release(actum.signaConsumed)` regardless of which error
+// string reaches it, so these are one behaviour asserted four times, not four paths.
+// ---------------------------------------------------------------------------
+
+const BALANCE_NEUTRAL_CASES: Array<[string, string]> = [
+  ['provision', 'RunPod pod provision failed: no capacity for the requested GPU class'],
+  ['download', 'model download failed: wget https://…/model.safetensors returned non-zero exit status 3'],
+  ['missing LoRA', "Unable to find lora with name 'xyz-lora'"],
+  ['webhook timeout', 'Actum expired — pod never reported back'],
+]
+
+for (const [stageName, errorText] of BALANCE_NEUTRAL_CASES) {
+  test(`fail() leaves the payer's net balance unchanged on a ${stageName} failure`, async () => {
+    const actum = makeActum({ id: `act-${stageName}`, impetus: 250n, signaConsumed: ['sig-a', 'sig-b'], status: 'agens' })
+    const acta = makeActa(actum)
+    const signorum = makeSignorum()
+    const completor = new ActumCompletor({ acta, signorum })
+
+    const failed = await completor.fail(actum, errorText)
+
+    // Nothing was spent or settled — every locked signum came back whole.
+    assert.deepEqual(signorum._released.sort(), ['sig-a', 'sig-b'])
+    assert.equal(signorum._settled.length, 0)
+    assert.equal(failed.status, 'fractus')
+  })
+}
+
+// ---------------------------------------------------------------------------
 // ActumIndex stamping (single choke point — mirrors vestigium indexing above)
 //
 // `/me/activity`'s in-flight list (and the web Dashboard's RUNNING NOW / AWAITING YOU
