@@ -46,6 +46,13 @@ test('training live line without total/eta degrades to a bare step (then to "Tra
   assert.match(bare.text, /Training…/)
 })
 
+test('generating live line shows a calibrated ETA (first-image-honest-wait); plain "Generating…" without one', () => {
+  const withEta = BulletinView.render({ ...base, live: { kind: 'generating', etaMs: 45_000 } })
+  assert.match(withEta.text, /Generating… · ~45s left/)
+  const bare = BulletinView.render({ ...base, live: { kind: 'generating' } })
+  assert.match(bare.text, /^Generating…$/m)
+})
+
 test('prepared line renders the % vs the typical baseline', () => {
   // 4.5m of a 7m typical → ~36% under avg.
   const { text } = BulletinView.render({ ...base, journal: [{ kind: 'prepared', ms: 4.5 * 60_000 }], live: { kind: 'generating' } })

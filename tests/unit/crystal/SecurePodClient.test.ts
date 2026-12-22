@@ -544,6 +544,31 @@ test('keepWarm: registered Materia has correct externusId', async () => {
   assert.equal((store.createCalls[0] as { externusId: string }).externusId, 'pod-warm-id')
 })
 
+// ── keepWarmAfterRun (first-image-honest-wait) ─────────────────────────────────
+// The owner's per-run preference, carried on `provisioningContext`, ADDS a warm-park on top
+// of the deployment's own `config.keepWarm` policy — it must never be required to get the
+// deployment's existing behavior, and it must never need `config.keepWarm` to do its own job.
+
+test('keepWarmAfterRun: with config.keepWarm OFF, a true override still parks the pod warm', async () => {
+  const { fetch } = makeFetchMock('pod-owner-warm')
+  const store = makeWarmMateriaStore()
+  const client = makeClient(makeConfig({ keepWarm: false }), () => makeSshTransport(), fetch, store as never)
+  await client.submit({ input: {}, provisioningContext: { keepWarmAfterRun: true } })
+  await new Promise(r => setTimeout(r, 100))
+  assert.equal(store.createCalls.length, 1, 'expected the pod to be parked warm, not terminated')
+  assert.equal(terminateSpy.calls.length, 0)
+})
+
+test('keepWarmAfterRun: absent (default), with config.keepWarm OFF, behaves exactly as today — pod terminates', async () => {
+  const { fetch } = makeFetchMock('pod-default-no-warm')
+  const store = makeWarmMateriaStore()
+  const client = makeClient(makeConfig({ keepWarm: false }), () => makeSshTransport(), fetch, store as never)
+  await client.submit({ input: {} })
+  await new Promise(r => setTimeout(r, 100))
+  assert.equal(store.createCalls.length, 0)
+  assert.ok(terminateSpy.calls.length > 0, 'expected terminatePod call')
+})
+
 test('keepWarm: terminates pod (no Materia registered) when bootstrap SSH throws', async () => {
   const brokenSsh = makeSshTransport({ async exec(cmd) { if (cmd === 'true') return ''; throw new Error('SSH refused') } })
   const { fetch } = makeFetchMock('pod-warm-fail')

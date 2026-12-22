@@ -50,6 +50,10 @@ export interface ProvisioningContext {
   /** Group chat id when the provisioning originated in a group — stamped onto
    *  Materia.groupChatId for the hosting-tier dispatch decision later. */
   groupChatId?: string
+  /** The owner's `Generatio.keepWarmAfterRun` preference, resolved at dispatch (same site as
+   *  `privateOutputs`). When true, the job-end decision parks the pod warm even if the
+   *  deployment's own `RUNPOD_KEEP_WARM` policy is off — additive only, never the reverse. */
+  keepWarmAfterRun?: boolean
 }
 
 export interface RunPodClient {
@@ -266,10 +270,12 @@ export class RunPodCursor implements Cursor {
     // stored preference says so — an absent preference reads PUBLIC, the default is unchanged —
     // or when it reads bytes out of the private bucket. That second arm only ever fails safe:
     // writing the result of a private input to a public bucket would republish it.
+    // Resolved once and reused below for `keepWarmAfterRun` too — one preferences read per
+    // dispatch rather than one per flag.
+    const generatio = runOwner ? await this.config.consuetudinum?.resolveGeneratio(runOwner).catch(() => undefined) : undefined
     const privateR2 = this.config.privateOutputsR2
     const privateOutputs = !!privateR2 && !!runOwner && !!runOwnerKey &&
-      (privateInputs.length > 0 ||
-        (await this.config.consuetudinum?.resolveGeneratio(runOwner).catch(() => undefined))?.privateOutputs === true)
+      (privateInputs.length > 0 || generatio?.privateOutputs === true)
     // The per-run store override: the private bucket under this owner's hashed namespace. Any
     // `publicUrl` is stripped on the way out — a private run's objects have no public handle by
     // construction, so the runner returns KEYS and the host decides who ever gets a link.
@@ -311,8 +317,13 @@ export class RunPodCursor implements Cursor {
       trace?.animaId    ? { animaId:    trace.animaId    } :
       trace?.commitment ? { commitment: trace.commitment } :
       undefined
-    const provCtx: ProvisioningContext | undefined = (hostKey || trace?.groupChatId)
-      ? { ...(hostKey ? { hostKey } : {}), ...(trace?.groupChatId ? { groupChatId: trace.groupChatId } : {}) }
+    const keepWarmAfterRun = generatio?.keepWarmAfterRun === true
+    const provCtx: ProvisioningContext | undefined = (hostKey || trace?.groupChatId || keepWarmAfterRun)
+      ? {
+          ...(hostKey ? { hostKey } : {}),
+          ...(trace?.groupChatId ? { groupChatId: trace.groupChatId } : {}),
+          ...(keepWarmAfterRun ? { keepWarmAfterRun } : {}),
+        }
       : undefined
 
     // Dispatch decision: when we know the pod (warm match) AND have a hospitia

@@ -93,7 +93,18 @@ export interface GenEntry {
   status: 'nascens' | 'agens'
   /** Wall-clock since dispatch — only meaningful for `agens`. */
   elapsedMs?: number
-  /** Rough ETA for queued gens (estimated from queue depth + typical exec). */
+  /**
+   * The run's current coarse stage, one of `STAGE_LABELS` (`src/execution/progressus.ts`) —
+   * the SAME 5-stage vocabulary the web run view shows (first-image-honest-wait), derived from
+   * the Actum's own progressus timeline. Absent when the run has reported no phase yet (a
+   * `nascens` gen that hasn't been picked up by the aggregator's progressus read, or a store
+   * with no progressus at all).
+   */
+  stageLabel?: string
+  /** An honest ETA (ms) — derived from recent completed runs of this modus, not a guess
+   *  (first-image-honest-wait). Present for a queued gen once its wait is calibrated; for a
+   *  running gen it is superseded by `elapsedMs` in the rendered line (both tell the same
+   *  story: how much longer this one line of standing-around is going to go on). */
   etaMs?: number
   /**
    * Where a gen WAITING FOR A WARM POD stands in line: 1-based place, and how many runs

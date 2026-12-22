@@ -3,8 +3,12 @@
 // same-key reports accumulate; the terminal report contributes nothing.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Progressus } from '../../../src/types/progressus.js'
-import { phaseKey, rollupPhaseDurations, executioFromPhaseDurations } from '../../../src/execution/progressus.js'
+import type { Progressus, PhaseDurations } from '../../../src/types/progressus.js'
+import {
+  phaseKey, rollupPhaseDurations, executioFromPhaseDurations,
+  STAGE_LABELS, phaseToStage, PHASE_ORDER, MIN_ETA_SAMPLES,
+  averagePhaseMs, estimateEtaMs, phaseStartedAt,
+} from '../../../src/execution/progressus.js'
 
 const at = (ms: number): Date => new Date(1_700_000_000_000 + ms)
 
@@ -56,6 +60,70 @@ test('rollup: same (phase,target) across coalesced reports accumulates total dwe
   const durations = rollupPhaseDurations(timeline)
   assert.equal(durations['loading/vram'], 1000)
   assert.equal(durations.executing, 5000) // (3000-1000) + (6000-3000)
+})
+
+// ── stage vocabulary (first-image-honest-wait) ─────────────────────────────────
+
+test('phaseToStage: every phase lands in [0, STAGE_LABELS.length]', () => {
+  for (const phase of [...PHASE_ORDER, 'cancelling', 'done', 'failed'] as const) {
+    const idx = phaseToStage(phase)
+    assert.ok(idx >= 0 && idx <= STAGE_LABELS.length, `${phase} → ${idx}`)
+  }
+  assert.equal(phaseToStage('queued'), 0)
+  assert.equal(phaseToStage('executing'), 2)
+  assert.equal(phaseToStage('done'), 5)
+})
+
+// ── averagePhaseMs / estimateEtaMs / phaseStartedAt (first-image-honest-wait) ──
+
+test('averagePhaseMs: averages each phase only across the runs that actually visited it', () => {
+  const histories: PhaseDurations[] = [
+    { provisioning: 1000, executing: 4000 },
+    { provisioning: 3000, executing: 2000 },
+    { executing: 3000 }, // no provisioning — a warm-pod run that skipped the hunt
+  ]
+  const avg = averagePhaseMs(histories)
+  assert.equal(avg.provisioning, 2000, 'averaged over the 2 runs that had it, not diluted by the 3rd')
+  assert.equal(avg.executing, 3000)
+  assert.equal(avg.loading, undefined, 'a phase no run ever reported stays absent, not zero')
+})
+
+test('estimateEtaMs: below MIN_ETA_SAMPLES, no estimate at all — honest silence over a guess', () => {
+  const avg = averagePhaseMs([{ executing: 10_000 }, { executing: 10_000 }])
+  assert.equal(estimateEtaMs(avg, 'executing', 0, MIN_ETA_SAMPLES - 1), undefined)
+})
+
+test('estimateEtaMs: sums the rest of the current phase plus every later phase in PHASE_ORDER', () => {
+  const avg = averagePhaseMs([
+    { provisioning: 1000, executing: 4000, uploading: 500 },
+    { provisioning: 1000, executing: 4000, uploading: 500 },
+    { provisioning: 1000, executing: 4000, uploading: 500 },
+  ])
+  // Mid-way through executing (2000 of 4000 average elapsed) + the full uploading average.
+  assert.equal(estimateEtaMs(avg, 'executing', 2000, 3), 2000 + 500)
+  // A phase already past its average reads as "any moment" (0), never negative.
+  assert.equal(estimateEtaMs(avg, 'executing', 9999, 3), 0 + 500)
+  // An earlier phase's own average is unaffected by requesting a later one.
+  assert.equal(estimateEtaMs(avg, 'provisioning', 0, 3), 1000 + 4000 + 500)
+})
+
+test('estimateEtaMs: a terminal/unordered phase has no ETA', () => {
+  const avg = averagePhaseMs([{ executing: 1000 }, { executing: 1000 }, { executing: 1000 }])
+  assert.equal(estimateEtaMs(avg, 'done', 0, 3), undefined)
+  assert.equal(estimateEtaMs(avg, 'cancelling', 0, 3), undefined)
+})
+
+test('phaseStartedAt: finds the start of the CURRENT contiguous run of the phase', () => {
+  const at = (ms: number): Date => new Date(1000 + ms)
+  const timeline: Progressus[] = [
+    { phase: 'provisioning', at: at(0) },
+    { phase: 'executing', at: at(1000) },
+    { phase: 'executing', message: 'checkpoint', at: at(3000) },
+  ]
+  assert.deepEqual(phaseStartedAt(timeline, 'executing', at(5000)), at(1000))
+  // A phase that opens with the incoming report (not yet on the timeline) started now.
+  assert.deepEqual(phaseStartedAt(timeline, 'uploading', at(5000)), at(5000))
+  assert.deepEqual(phaseStartedAt([], 'queued', at(0)), at(0))
 })
 
 test('rollup: download-of-model and download-of-dataset measure apart (target axis)', () => {

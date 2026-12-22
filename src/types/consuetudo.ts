@@ -123,7 +123,15 @@ export interface Generatio {
    *  or `defaultDatasetId`, so `CrystalApi.setGeneratio` preserves both across a wholesale
    *  Preferences replace the same way it preserves `ageAttestation`. */
   collecting?: boolean
+  /** Keep this run's pod warm after it finishes, so the owner's next run skips the cold
+   *  start (first-image-honest-wait). Default-absent reads as OFF — no spend beyond a run
+   *  the owner asked for without their yes. Read once per dispatch, at the same site that
+   *  resolves `privateOutputs` (`RunPodCursor.run`), and rides the job's `ProvisioningContext`
+   *  as `keepWarmAfterRun` so it can ADD a warm-park on top of the deployment's own
+   *  `RUNPOD_KEEP_WARM` policy without ever turning one off. Anon-capable (keyed by AuctorKey). */
+  keepWarmAfterRun?: boolean
 }
+
 
 /** Longest single concierge memory note. A note is a line a person skims on /preferences,
  *  not a paragraph. */

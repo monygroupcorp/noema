@@ -64,7 +64,9 @@ export const COPY = {
       },
       plugins: 'Loading plugins…',
       reloading: 'Reloading the pod…',
-      generating: 'Generating…',
+      /** First-image-honest-wait: shows the historical-average ETA once calibrated, same tail
+       *  shape as `training` below. No `eta` means no countdown — never a guess. */
+      generating: (eta?: string): string => eta ? `Generating… · ~${eta} left` : 'Generating…',
       /** Step-counted run (e.g. LoRA training): "Training · step 420/600 (70%) · ~6m left".
        *  `eta` arrives pre-formatted from the view's duration formatter. */
       training: (step: number | undefined, total: number | undefined, eta: string | undefined): string => {

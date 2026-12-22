@@ -42,6 +42,7 @@ import { mintShareToken } from '../../crystal/shareToken.js'
 import { DRAIN_GRACE_MS } from '../../crystal/Census.js'
 import { aggregateStatus } from '../lexicon/status/aggregate.js'
 import { StatusView } from '../lexicon/status/StatusView.js'
+import { EtaEstimator } from '../../execution/etaEstimator.js'
 import { classifyError } from '../../lib/classifyError.js'
 import { ApiError } from '../api/errors.js'
 import { BulletinManager, type BulletinSink } from '../lexicon/bulletin/BulletinManager.js'
@@ -93,6 +94,14 @@ export class TelegramAllocutio implements Omit<Allocutio, 'parse' | 'resolve' | 
   private readonly router: RouterDeps
   private readonly sender: TelegramSender
   private readonly identity: IdentityResolver
+  // Lazy: built from `this.deps.actorum` the first time /status needs it — `deps` isn't
+  // assigned until partway through the constructor body, so a field initializer can't read it.
+  private _etaEstimator?: EtaEstimator
+  private get etaEstimator(): EtaEstimator | undefined {
+    if (!this.deps.actorum) return undefined
+    if (!this._etaEstimator) this._etaEstimator = new EtaEstimator(this.deps.actorum)
+    return this._etaEstimator
+  }
   private readonly deps: {
     router: RouterDeps
     sender: TelegramSender
@@ -1263,6 +1272,7 @@ export class TelegramAllocutio implements Omit<Allocutio, 'parse' | 'resolve' | 
         modorum:  this.deps.modorum,
         ...(this.deps.actumIndex ? { actumIndex: this.deps.actumIndex } : {}),
         ...(this.deps.vocator ? { vocator: this.deps.vocator } : {}),
+        ...(this.etaEstimator ? { etaEstimator: this.etaEstimator } : {}),
       },
       // inFlightActumIds is the fallback when actumIndex isn't wired — aggregator
       // prefers the index when present (identified runs only).
@@ -1295,6 +1305,7 @@ export class TelegramAllocutio implements Omit<Allocutio, 'parse' | 'resolve' | 
           actorum: this.deps.actorum, modorum: this.deps.modorum,
           ...(this.deps.actumIndex ? { actumIndex: this.deps.actumIndex } : {}),
           ...(this.deps.vocator ? { vocator: this.deps.vocator } : {}),
+          ...(this.etaEstimator ? { etaEstimator: this.etaEstimator } : {}),
         },
         { auctorKey, inFlightActumIds: [] },
       )

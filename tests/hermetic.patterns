@@ -179,3 +179,5 @@ tests/unit/lib/deviceBucket.test.ts
 tests/unit/analytics/funnel.test.ts
 tests/unit/api/eventsRouter.test.ts
 tests/unit/scripts/funnel-report.test.ts
+tests/unit/crystal/progressus.test.ts
+tests/unit/execution/EtaEstimator.test.ts

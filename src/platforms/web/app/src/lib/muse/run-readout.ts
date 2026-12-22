@@ -82,16 +82,23 @@ export function queueLabel(at: QueuePlace): string {
   return `Waiting for a warm pod — ${at.place} of ${at.depth} in line`;
 }
 
+/** Compact duration for an ETA tail: "45s" under a minute, "6m" at/above. */
+export function formatEtaMs(ms: number): string {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  return sec < 60 ? `${sec}s` : `${Math.round(sec / 60)}m`;
+}
+
 // The sub-line for the active stage: prefer the runner's human message, else its
-// typed progress measurement, else the raw phase name.
+// typed progress measurement, else the raw phase name — plus a trailing ETA when the
+// backend sent one (first-image-honest-wait: a model download's byte rate, a training
+// loop's step rate, or — once enough recent runs of this flow have completed — the
+// historical average for the phase the run is currently in).
 export function measure(p?: Progressus): string {
   if (!p) return '…';
-  if (p.message) return p.message;
-  if (p.progress) {
-    const { done, total, unit } = p.progress;
-    return total ? `${done} / ${total} ${unit}` : `${done} ${unit}`;
-  }
-  return p.target ? `${p.phase} · ${p.target}` : p.phase;
+  const base = p.message ? p.message
+    : p.progress ? (p.progress.total ? `${p.progress.done} / ${p.progress.total} ${p.progress.unit}` : `${p.progress.done} ${p.progress.unit}`)
+    : (p.target ? `${p.phase} · ${p.target}` : p.phase);
+  return p.etaMs === undefined ? base : `${base} · ~${formatEtaMs(p.etaMs)} left`;
 }
 
 /** What a piece's own subscription knows about the run behind it, as the stream
@@ -124,8 +131,10 @@ export function trim(line: string, max: number): string {
  *   • a running piece with no frame yet reads as the first stage rather than blank —
  *     silence is precisely the state this replaces.
  *
- * `etaMs` rides on the frame and is deliberately NOT rendered: nothing has calibrated
- * it, and a countdown that is wrong reads worse than no countdown.
+ * `etaMs` rides on the frame via `measure()`'s own trailing "· ~Ns left" — rendered only
+ * when the backend sent one, which (first-image-honest-wait) it does only once it has
+ * something to calibrate against: a live rate, or enough of this flow's own recent runs.
+ * No `etaMs` on the frame still reads as no countdown, never a guess.
  */
 export function pieceReadout(
   piece: Pick<StreamPiece, 'status' | 'error'>,

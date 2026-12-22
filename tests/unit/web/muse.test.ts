@@ -2734,6 +2734,20 @@ test('pieceReadout: a failed piece shows its error, not a phase', () => {
   assert.ok(pieceReadout({ ...failed, error: undefined }, stale).length > 0)
 })
 
+test('pieceReadout: a calibrated etaMs renders a trailing ETA; absent etaMs renders none (first-image-honest-wait)', () => {
+  const running = piece('run-1')
+
+  const withEta = pieceReadout(running, live(1, { phase: 'pulling', message: 'pulling image', etaMs: 45_000 }))
+  assert.match(withEta, /~45s left/, 'a calibrated etaMs is shown, never silently dropped')
+
+  const noEta = pieceReadout(running, live(1, { phase: 'pulling', message: 'pulling image' }))
+  assert.equal(/left/.test(noEta), false, 'no etaMs on the frame means no countdown — never a guess')
+
+  // minutes round rather than showing raw seconds past a minute
+  const minutes = pieceReadout(running, live(2, { phase: 'executing', etaMs: 125_000 }))
+  assert.match(minutes, /~2m left/)
+})
+
 test('pieceStageline: the expanded piece draws the stage its own subscription reports', () => {
   const running = piece('run-1')
   const drawn = pieceStageline(running, live(3, { phase: 'uploading' }))
