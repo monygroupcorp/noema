@@ -118,28 +118,32 @@ export function ProposalCard({ proposal, onAdjust }: {
     if (promptKey) setAditus((a) => ({ ...a, [promptKey]: v }));
   }
 
+  // The flow's human-readable display name (`nomen`) — never the raw `modusId` the card
+  // used to show (an internal id like `modus.dalle-iii`, meaningless to a visitor).
+  const [flowNomen, setFlowNomen] = useState<string | undefined>();
   // Model-card lookup for the trigger-word highlight, scoped to pinnedModels
   // (same source/endpoint as Card.tsx: listModelsByBasis(flow.familia), noema-061).
   const [loraMap, setLoraMap] = useState<Map<string, ModelCard>>(new Map());
   useEffect(() => {
-    if (!proposal.modusId || proposal.pinnedModels.length === 0) { setLoraMap(new Map()); return; }
+    if (!proposal.modusId) { setFlowNomen(undefined); setLoraMap(new Map()); return; }
     let live = true;
     api.getFlow(proposal.modusId)
       .then((flow: FlowDescription) => {
-        if (!live || !flow.familia) return;
-        return api.listModelsByBasis(flow.familia);
+        if (!live) return;
+        setFlowNomen(flow.nomen);
+        if (!flow.familia || proposal.pinnedModels.length === 0) { setLoraMap(new Map()); return undefined; }
+        return api.listModelsByBasis(flow.familia).then((r) => {
+          if (!live) return;
+          // pinnedModels holds "intellaId or slug" (ConciergeProposal doc) — match either.
+          const pinned = new Set(proposal.pinnedModels);
+          const map = new Map<string, ModelCard>();
+          for (const m of r.models ?? []) {
+            if (m.trigger && (pinned.has(m.intellaId) || (m.slug && pinned.has(m.slug)))) map.set(m.trigger.toLowerCase(), m);
+          }
+          setLoraMap(map);
+        });
       })
-      .then((r) => {
-        if (!live || !r) return;
-        // pinnedModels holds "intellaId or slug" (ConciergeProposal doc) — match either.
-        const pinned = new Set(proposal.pinnedModels);
-        const map = new Map<string, ModelCard>();
-        for (const m of r.models ?? []) {
-          if (m.trigger && (pinned.has(m.intellaId) || (m.slug && pinned.has(m.slug)))) map.set(m.trigger.toLowerCase(), m);
-        }
-        setLoraMap(map);
-      })
-      .catch(() => { if (live) setLoraMap(new Map()); });
+      .catch(() => { if (live) { setFlowNomen(undefined); setLoraMap(new Map()); } });
     return () => { live = false; };
   }, [proposal.modusId, proposal.pinnedModels]);
   const triggerRe = useMemo(() => buildTriggerRegex(Array.from(loraMap.keys())), [loraMap]);
@@ -165,7 +169,7 @@ export function ProposalCard({ proposal, onAdjust }: {
     }
   }
 
-  const flowLabel = proposal.modusId ?? proposal.verb ?? '—';
+  const flowLabel = flowNomen ?? proposal.verb ?? '—';
   const media = mediaFromOutput(runStream.exitus);
   const { amount: quoteAmount, recipientShort } = formatQuote(proposal.quote);
 
