@@ -1,5 +1,32 @@
 # Changelog
 
+## [5.42.0](https://github.com/monygroupcorp/noema/compare/v5.41.0...v5.42.0) (2026-12-22)
+
+
+### Features
+
+* **crystal:** add an opt-in, default-off keep-warm-after-run preference ([e30181f](https://github.com/monygroupcorp/noema/commit/e30181fb086d3d27f25297895b2f7a0e24816c19))
+* **crystal:** layout-guided MOSS-Image flow from the upstream bounding-box template ([96e158e](https://github.com/monygroupcorp/noema/commit/96e158e457e2868e55419e64f8e69d1c68d7d23a))
+* **crystal:** layout-guided MOSS-Image flow from the upstream bounding-box template ([ddbd3b4](https://github.com/monygroupcorp/noema/commit/ddbd3b4d1e51dbea535e35ab0e4853b7d457db65))
+* **crystal:** run every flow converted from a covered template through noema's API ([7d1b811](https://github.com/monygroupcorp/noema/commit/7d1b811c6bf6d404dfd89e523d65c0cd137c22b0))
+* **execution:** derive a run's ETA from recent completed timings ([5bd5855](https://github.com/monygroupcorp/noema/commit/5bd5855d4390a571faa59bb0860f072d381ced70))
+* **execution:** send an operator alert on every failed run ([6b4063e](https://github.com/monygroupcorp/noema/commit/6b4063e33f1eb45dfc26633f44a9e052b54036ac))
+* **ops:** add one-run release-and-deploy script for noema.art ([3eaf802](https://github.com/monygroupcorp/noema/commit/3eaf802d78e2889063053b63c63a387fa306f8b6))
+* **ops:** catalog every failure class and report it from the run log ([50dc7a4](https://github.com/monygroupcorp/noema/commit/50dc7a4fac280c6ba4eb59a73c0443c3622e987b))
+* **telegram:** show the web run view's own stages and ETA ([0d78890](https://github.com/monygroupcorp/noema/commit/0d78890cf2adf6b6bf880fda1e68304944c231ee))
+* **web:** render a calibrated ETA on the run view ([1c10ace](https://github.com/monygroupcorp/noema/commit/1c10acedc59bebb5f4989a863a44fe7c19ddf8f5))
+
+
+### Bug Fixes
+
+* **allocutio:** ask for the actual missing field in a gap-fill prompt, not the first by schema order ([54dc8c9](https://github.com/monygroupcorp/noema/commit/54dc8c94d805656b1b05dddfc61a1fc89d5ac6bc))
+* **allocutio:** stop surfacing the raw lora-missing error as "something went wrong" ([#807](https://github.com/monygroupcorp/noema/issues/807)) ([490f445](https://github.com/monygroupcorp/noema/commit/490f44591b557e331e4c647286b3dace08807735))
+* **crystal:** bound the Mongo socket timeout so a stuck connection errors instead of hanging forever ([#808](https://github.com/monygroupcorp/noema/issues/808)) ([2740134](https://github.com/monygroupcorp/noema/commit/2740134af81d1033f9e5f93fc7710b005b465294))
+* **crystal:** refuse an unknown aitoolkit-training baseModel as a 422, not a 500 ([4670f41](https://github.com/monygroupcorp/noema/commit/4670f411441ac12768a77b19dc1038818fc785e8))
+* **crystal:** stop LoRA downloads double-nesting under models/models/ ([059aab4](https://github.com/monygroupcorp/noema/commit/059aab4d093152464757e3d4061c94819a0f8a9c))
+* **crystal:** stop LoRA downloads double-nesting under models/models/ ([5e7bccd](https://github.com/monygroupcorp/noema/commit/5e7bccd5f198e22fea4f60082d43e54ef0fab6a2))
+* **ops:** merge the release-please PR directly instead of shelling to release.sh ([12af0f6](https://github.com/monygroupcorp/noema/commit/12af0f6051830fa9503c449cda3fff9369573f06))
+
 ## [5.41.0](https://github.com/monygroupcorp/noema/compare/v5.40.0...v5.41.0) (2026-12-08)
 
 
