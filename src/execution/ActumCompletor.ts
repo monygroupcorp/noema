@@ -17,6 +17,7 @@ import { getTrace, makeTraceContext } from '../lib/trace.js'
 import { buildWideEvent, emitWideEvent } from '../lib/wide.js'
 import { shouldFlush, flushBuffer } from '../lib/buffer.js'
 import { createVestigiumFromActum } from './hooks/vestigiumHook.js'
+import { buildOperatorAlert, emitOperatorAlert } from '../lib/operatorAlert.js'
 
 const log = makeLogger('execution:completor')
 
@@ -352,13 +353,16 @@ export class ActumCompletor {
       completum: new Date(),
     })
 
+    // Resolved once — the dispatch-index stamp below and the operator alert further down
+    // both want the flow's human-readable name, not just its id.
+    const modus = modorum ? await modorum.find(actum.modusId, actum.modusVersiono).catch(() => null) : null
+
     // Retain-on-release: mirrors the settle-stamp in `complete()` — stamp the dispatch-index
     // row released here, at the single choke point every failure rail (webhook, expiry reaper,
     // warm-pod line, owner cancel) reaches. Without this, a run reaped or cancelled off the
     // webhook rail stays "running" in `/me/activity` forever even though its signa are already
     // released above and the actum itself is already `fractus`.
     if (actumIndex?.release) {
-      const modus = modorum ? await modorum.find(actum.modusId, actum.modusVersiono).catch(() => null) : null
       await actumIndex.release(actum.id, {
         releasedAt: failed.completum ?? new Date(),
         modusLabel: modus?.nomen ?? actum.modusId,
@@ -384,6 +388,17 @@ export class ActumCompletor {
     emitWideEvent(wide)
     // The buffer is the trace's own accumulated log lines — there is nothing to flush without one.
     if (ctx) flushBuffer(ctx, 'actum-failed')
+
+    // The operator alert: same choke point, named for the fleet-watcher rather than the payer.
+    // `wide.refund` is already the exact figure settled above (the full reservation, since a
+    // failed run is release-only) — reused rather than re-derived, so the two cannot disagree.
+    emitOperatorAlert(buildOperatorAlert({
+      actumId:    actum.id,
+      modusId:    actum.modusId,
+      modusNomen: modus?.nomen,
+      refund:     wide.refund,
+      error:      finalError,
+    }))
 
     return failed
   }

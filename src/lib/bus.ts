@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { LogEntry } from './logger.js'
 import type { WideEvent } from './wide.js'
+import type { OperatorAlert } from './operatorAlert.js'
 import type { Progressus } from '../types/progressus.js'
 
 /**
@@ -59,6 +60,13 @@ export interface BusEvents {
    * reaper terminates when the queue drains.
    */
   'studio.draining': [data: { materiaId: string }]
+  /**
+   * `ActumCompletor.fail()`'s one choke point — every failure rail reaches it, so this
+   * fires once per failed run regardless of which rail failed it. Named for whoever is
+   * watching the fleet rather than the payer: an admin-channel adapter (Telegram, Slack)
+   * can subscribe without `fail()` ever having to know it exists.
+   */
+  'operator.alert':  [alert: OperatorAlert]
 }
 
 class TypedBus extends EventEmitter {

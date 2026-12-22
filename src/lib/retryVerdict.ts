@@ -89,6 +89,10 @@ export const FAILURE_MODES: readonly RetryPattern[] = [
   { nomen: 'forbidden', pattern: /forbidden|not authori[sz]ed|permission denied/i, verdict: 'quit' },
   // The job RAN. Whatever went wrong is about this request, not about the machine.
   { nomen: 'execution-error', pattern: /job failed|execution (error|failed)|CUDA|cuDNN|out of memory|OOM/i, verdict: 'quit', stage: 'execute' },
+  // The job reached ComfyUI's loader and, after the one race-retry comfyrunner.py already
+  // gives a just-downloaded model, the registry entry still names no file ComfyUI can see.
+  // The job ran this far; the SAME lora will not appear on a retry.
+  { nomen: 'lora-missing', pattern: /Unable to find lora with name/i, verdict: 'quit', stage: 'execute' },
 
   // ── Failures BEFORE or AROUND the job — another machine is a real second chance ──
   // A pod that reached RUNNING but never published a public IP; abandoned for a fresh one.
@@ -188,4 +192,15 @@ export function retryVerdict(err: unknown): RetryVerdict {
 export function failureStage(err: unknown): FailureStage | undefined {
   if (hasIplessMarker(err)) return 'provision'
   return matchFailureMode(err)?.stage
+}
+
+/**
+ * The closed, stable name of the failure mode this text matches — the THIRD reader of the
+ * same table (verdict, stage, and now class), so an operator alert or a failure-report groups
+ * runs by the identical row the retry decision came from, never a parallel classification of
+ * its own. `'unclassified'` means honestly what it says: no row recognises this text yet.
+ */
+export function failureClass(err: unknown): string {
+  if (hasIplessMarker(err)) return 'ipless-host'
+  return matchFailureMode(err)?.nomen ?? 'unclassified'
 }
