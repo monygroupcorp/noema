@@ -215,6 +215,110 @@ function podLabel(info?: StageInfo): string {
   return info.podId ? `pod ${info.podId}${gpu}` : `pod acquired${gpu}`
 }
 
+// ── Stage vocabulary (first-image-honest-wait) ──────────────────────────────
+// The 5 coarse stages a run's wait is told through, shared by every surface (web run view,
+// Telegram `/status`) so "the same stages" is true by construction rather than by two
+// hand-kept copies agreeing. Mirrors `STAGE_LABELS`/`phaseToStage` in the web app's own
+// `src/platforms/web/app/src/lib/muse/run-readout.ts` — that module is a separate bundled
+// package and can't import this one, so the vocabulary is intentionally duplicated there,
+// not re-derived; keep the two in lockstep by hand if this ever changes.
+
+export const STAGE_LABELS = ['admitted', 'provisioned pod', 'generating', 'upload → R2', 'settle ledger'] as const
+
+export function phaseToStage(phase: Phasis): number {
+  switch (phase) {
+    case 'queued': return 0
+    case 'provisioning': case 'pulling': case 'attesting':
+    case 'downloading': case 'installing': case 'loading': case 'warming': return 1
+    case 'executing': return 2
+    case 'uploading': return 3
+    case 'finalizing': case 'cancelling': return 4
+    case 'done': case 'failed': return 5
+    default: return 1
+  }
+}
+
+// ── ETA from recent run timings (first-image-honest-wait) ──────────────────
+// "An ETA derived from recent run timings" — not a live rate (that already exists for a
+// model download's byte rate and a training loop's step rate, both self-reported). The gap
+// this fills is the phases with no live rate to read: hunting a GPU, pulling the runtime,
+// loading weights into VRAM, and a plain inference `executing` (comfyrunner reports its
+// start, never a per-step tick for ordinary generation). For those, the only honest source
+// is "how long did this modus's own recent runs spend in each phase."
+
+/** The non-terminal phases a run's wait moves through, in lifecycle order. `cancelling` is an
+ *  interrupt, not a step on the way to done, so it carries no ETA and is left out. */
+export const PHASE_ORDER: readonly Phasis[] = [
+  'queued', 'provisioning', 'pulling', 'attesting', 'downloading',
+  'installing', 'loading', 'warming', 'executing', 'uploading', 'finalizing',
+]
+
+/** Below this many recent completed runs, an average is a guess wearing a number — the
+ *  "nothing has calibrated it" bar a rendered ETA must clear (run-readout.ts's own words). */
+export const MIN_ETA_SAMPLES = 3
+
+/**
+ * Average historical dwell-time per coarse phase, across a set of completed runs'
+ * `phaseDurations` (already rolled up by `rollupPhaseDurations`). Targets fold into their
+ * phase the same way `executioFromPhaseDurations.sumPhase` does — an ETA cares how long
+ * "downloading" took in total, not which target. A phase absent from a given run (e.g. a
+ * warm-pod run that skipped `provisioning`) is simply not counted toward that phase's average,
+ * so a rare phase isn't diluted by runs that never visited it.
+ */
+export function averagePhaseMs(histories: readonly PhaseDurations[]): Partial<Record<Phasis, number>> {
+  const out: Partial<Record<Phasis, number>> = {}
+  for (const phase of PHASE_ORDER) {
+    let sum = 0
+    let n = 0
+    for (const pd of histories) {
+      const ms = sumPhase(pd, phase)
+      if (ms !== undefined) { sum += ms; n++ }
+    }
+    if (n > 0) out[phase] = sum / n
+  }
+  return out
+}
+
+/**
+ * Estimate the time remaining from `currentPhase` to `done`: the rest of the historical
+ * average for the current phase (never negative — a run already running long than average
+ * reads as "any moment now", not a negative countdown) plus the full average of every later
+ * phase in `PHASE_ORDER`. `undefined` — never a guess — when `currentPhase` is terminal/
+ * unordered, or when fewer than `MIN_ETA_SAMPLES` runs informed the average (honest silence
+ * beats a countdown calibrated on one lucky/unlucky run).
+ */
+export function estimateEtaMs(
+  avgPhaseMs: Partial<Record<Phasis, number>>,
+  currentPhase: Phasis,
+  elapsedInPhaseMs: number,
+  sampleCount: number,
+): number | undefined {
+  if (sampleCount < MIN_ETA_SAMPLES) return undefined
+  const idx = PHASE_ORDER.indexOf(currentPhase)
+  if (idx < 0) return undefined
+  const here = avgPhaseMs[currentPhase]
+  let remaining = here !== undefined ? Math.max(0, here - elapsedInPhaseMs) : 0
+  for (let i = idx + 1; i < PHASE_ORDER.length; i++) {
+    remaining += avgPhaseMs[PHASE_ORDER[i]] ?? 0
+  }
+  return Math.round(remaining)
+}
+
+/**
+ * When did the run enter the phase it is CURRENTLY in — the earliest `at` of the contiguous
+ * run of same-phase reports at the end of `timeline`. A phase that opens with THIS report (the
+ * timeline's last entry is some other phase, or the timeline is empty) started `fallback` (the
+ * report's own `at`), i.e. zero elapsed so far.
+ */
+export function phaseStartedAt(timeline: readonly Progressus[], phase: Phasis, fallback: Date): Date {
+  let started = fallback
+  for (let i = timeline.length - 1; i >= 0; i--) {
+    if (timeline[i].phase !== phase) break
+    started = timeline[i].at
+  }
+  return started
+}
+
 // ── Coalescing (volume guard, spec §7) ──────────────────────────────────────
 /**
  * Should this report be APPENDED to the persisted timeline (vs live-only)?

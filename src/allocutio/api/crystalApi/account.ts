@@ -4,6 +4,7 @@ import type { IntelligensGenus } from '../../../types/intelligendi.js'
 import type { AuctorKey } from '../../../flow/types.js'
 import type { ErasureReceipt } from '../../../types/erasure.js'
 import { aggregateStatus } from '../../lexicon/status/aggregate.js'
+import { EtaEstimator } from '../../../execution/etaEstimator.js'
 import { Errors, ApiError } from '../errors.js'
 import { usdMicroToImpetus } from '../../../ledger/rates.js'
 import { fundingBps, applyFundingBps, DEFAULT_FUNDING_BPS } from '../../../ledger/depositFunding.js'
@@ -37,6 +38,16 @@ import { CrystalApiEditions } from './editions.js'
 
 /** The caller's account: deposits, fiat checkout, secrets, preferences, status, the model catalog and platform reports. */
 export abstract class CrystalApiAccount extends CrystalApiEditions {
+  // Lazy (not a field initializer): `this.deps` is set by a base-class constructor this
+  // subclass doesn't control the timing of. One estimator per instance, shared by `status()`
+  // here and `CrystalApiCompute._persistAndEmit` — both read "an ETA derived from recent run
+  // timings" (first-image-honest-wait) and both want the same per-modus history cache.
+  private _etaEstimator?: EtaEstimator
+  protected get etaEstimator(): EtaEstimator {
+    if (!this._etaEstimator) this._etaEstimator = new EtaEstimator(this.deps.actorum)
+    return this._etaEstimator
+  }
+
   /**
    * GDPR Art. 17 right-to-erasure (noema-025) — pseudonymize-and-tombstone the CALLER'S OWN
    * account. Self-only by construction: erases exactly the authenticated `auctor`'s animaId, so a
@@ -797,6 +808,7 @@ export abstract class CrystalApiAccount extends CrystalApiEditions {
         ...(this.deps.actumIndex ? { actumIndex: this.deps.actumIndex } : {}),
         ...(this.deps.modos ? { modos: this.deps.modos } : {}),
         ...(this.deps.vocator ? { vocator: this.deps.vocator } : {}),
+        etaEstimator: this.etaEstimator,
       },
       { auctorKey: auctor, inFlightActumIds: [] },
     )

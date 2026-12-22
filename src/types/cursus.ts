@@ -244,6 +244,17 @@ export interface Actorum {
    * (the analytics totals endpoint) falls back to "not available on this store."
    */
   statusCountsSince?(since: Date): Promise<Partial<Record<ActumStatus, number>>>
+  /**
+   * The most recent COMPLETED (`completus`) acta for a modus, newest first, up to `limit` — the
+   * "how long did this flow's recent runs actually take" substrate an honest ETA is built on
+   * (first-image-honest-wait). Only `completus`: a `fractus` run's timings are an incident, not
+   * a typical run, and would skew the average toward whatever broke.
+   *
+   * Optional, the same way `countByIdsWithStatus` is: a store that omits it simply can't back an
+   * ETA — the caller reads that as "no estimate available" and renders no countdown, never a
+   * guess.
+   */
+  findRecentCompleted?(modusId: string, limit: number): Promise<Actum[]>
 }
 
 // ---------------------------------------------------------------------------

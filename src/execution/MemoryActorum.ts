@@ -87,4 +87,11 @@ export class MemoryActorum implements Actorum {
     }
     return out
   }
+
+  async findRecentCompleted(modusId: string, limit: number): Promise<Actum[]> {
+    return Array.from(this.store.values())
+      .filter(a => a.modusId === modusId && a.status === 'completus')
+      .sort((a, b) => (b.completum?.getTime() ?? 0) - (a.completum?.getTime() ?? 0))
+      .slice(0, limit)
+  }
 }

@@ -140,4 +140,13 @@ export class MongoActorum implements Actorum {
     for (const row of rows) out[row._id] = row.count
     return out
   }
+
+  async findRecentCompleted(modusId: string, limit: number): Promise<Actum[]> {
+    const docs = await this.col
+      .find({ modusId, status: 'completus' })
+      .sort({ completum: -1 })
+      .limit(limit)
+      .toArray()
+    return docs.map(fromDoc)
+  }
 }

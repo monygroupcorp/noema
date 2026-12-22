@@ -472,6 +472,17 @@ export abstract class CrystalApiCompute extends CrystalApiAccount {
     // reports still land — they agree with the outcome and carry the phase roll-up.
     if (isSettled(actum) && progressus.phase !== 'done' && progressus.phase !== 'failed') return
 
+    // Fill a gap, never override: a model download's byte rate and a training loop's step
+    // rate already self-report a live `etaMs` (comfyrunnerClient / aitkProgressus) — those stay
+    // authoritative. The phases with no live rate to read (hunting a GPU, pulling the runtime,
+    // loading weights, a plain inference `executing`) get the historical-average estimate
+    // instead (first-image-honest-wait); `undefined` when there isn't enough recent history,
+    // which leaves `etaMs` absent exactly as it is today.
+    if (progressus.etaMs === undefined) {
+      const etaMs = await this.etaEstimator.estimate(actum.modusId, progressus.phase, actum.progressus ?? [], progressus.at)
+      if (etaMs !== undefined) progressus = { ...progressus, etaMs }
+    }
+
     // Read-modify-write of the timeline array — safe because a runner posts SEQUENTIALLY
     // (the base-image contract is "emit, await {continue}"; comfyrunner awaits each record),
     // so reports for one Actum never race. If a runner ever fans out concurrent posts,
