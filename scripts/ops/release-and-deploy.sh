@@ -51,7 +51,7 @@ require_file() {
 for cmd in gh git curl ssh python3; do
   require_cmd "${cmd}"
 done
-for f in release.sh deploy.sh deploy-staging.sh .release-please-manifest.json; do
+for f in deploy.sh deploy-staging.sh .release-please-manifest.json; do
   require_file "${f}"
 done
 
@@ -91,7 +91,7 @@ health_check() {
 
 if [[ "${DRY_RUN}" == "1" ]]; then
   log "DRY RUN — preconditions ok (tools and scripts present). Steps that would run:"
-  log "  1. release:    ./release.sh --merge ; wait for ${RELEASE_WORKFLOW}"
+  log "  1. release:    merge the open release-please PR via gh ; wait for ${RELEASE_WORKFLOW}"
   log "  2. staging:    wait for ${STAGING_WORKFLOW} ; ssh ${SSH_HOST} ./deploy-staging.sh ; curl ${STAGING_HEALTH_URL}"
   log "  3. production: ssh ${SSH_HOST} ./deploy.sh <version> ; curl ${PROD_HEALTH_URL} and confirm the version matches"
   log "No git, gh, ssh or network call made."
@@ -101,9 +101,23 @@ fi
 # ------------------------------------------------------------------
 # 1. Release: merge the pending release-please PR. That tags main and fires
 #    release-please.yml's build-and-push job for the version/major/latest tags.
+#
+# Merges the PR directly with gh rather than shelling out to release.sh --merge: that
+# script also pushes the *current* branch first, and prompts interactively (blocking
+# forever in an unattended run) whenever the current branch isn't literally named
+# "main" — the normal case for a seat running this from its own worktree. Nothing needs
+# pushing here: release-please already opens the PR off whatever is on origin/main.
 # ------------------------------------------------------------------
 log "Step 1/3: release"
-./release.sh --merge
+REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+PR_JSON="$(gh pr list --repo "${REPO}" --state open --search "release-please" --json number --limit 1)"
+PR_NUMBER="$(printf '%s' "${PR_JSON}" | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print(d[0]['number'] if d else '')")"
+if [[ -z "${PR_NUMBER}" ]]; then
+  log "No open release-please PR found — main may already be fully released."
+  exit 1
+fi
+log "Merging release-please PR #${PR_NUMBER}..."
+gh pr merge "${PR_NUMBER}" --repo "${REPO}" --merge --delete-branch
 wait_for_workflow "${RELEASE_WORKFLOW}" main || { log "Release image build failed."; exit 1; }
 VERSION="$(manifest_version)"
 log "Released ${VERSION}."
