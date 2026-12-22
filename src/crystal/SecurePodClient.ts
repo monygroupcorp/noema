@@ -1279,7 +1279,10 @@ export class SecurePodClient implements RunPodClient, Procurator {
       return classifyJobAttemptFailure(err, accepted)
     } finally {
       await ssh?.close().catch(() => {})
-      if (jobSucceeded && this.config.keepWarm && this.materiae && sshInfo) {
+      // The deployment's own `RUNPOD_KEEP_WARM` policy OR the run owner's `keepWarmAfterRun`
+      // preference (first-image-honest-wait) — additive only: the owner's `true` can turn a
+      // warm-park ON, never OFF, so it can only add spend the owner explicitly asked for.
+      if (jobSucceeded && (this.config.keepWarm || provisioningContext?.keepWarmAfterRun) && this.materiae && sshInfo) {
         // Boot wall-clock — the cost we now ask future guests to amortize.
         const runtime = isCompiledSpec(input) ? input.runtime : undefined
         await this._parkWarm(podId, sshInfo, imageName, Date.now() - startMs, runtime, undefined, provisioningContext)
