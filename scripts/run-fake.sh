@@ -37,8 +37,13 @@ export DEV_FAKE_STEP_MS="${DEV_FAKE_STEP_MS:-2500}"  # pace each simulated stage
 export DEV_FREE_EXECUTION=1      # skip the balance check in dev
 export DB_NAME="${DB_NAME:-noema_fake}"
 export PORT="${PORT:-3001}"
+# Serve the built web app (src/platforms/web/app/dist) alongside the bot API on the
+# same port by default — fake-mode's whole point is a walkable local app, and a
+# visitor-facing walk needs the frontend, not just the API. `npm run build` in
+# src/platforms/web/app must have been run first; set SERVE_WEB_APP=0 to skip.
+export SERVE_WEB_APP="${SERVE_WEB_APP:-1}"
 unset WEBHOOK_URL TELEGRAM_WEBHOOK_URL   # localhost webhook + Telegram long-polling
 
 echo "[run-fake] DEV_FAKE_POD on — pods are simulated, no GPU will be provisioned, \$0."
-echo "[run-fake] DB=$DB_NAME  PORT=$PORT  (Telegram polling)"
+echo "[run-fake] DB=$DB_NAME  PORT=$PORT  SERVE_WEB_APP=$SERVE_WEB_APP  (Telegram polling)"
 exec npx tsx src/index.ts
