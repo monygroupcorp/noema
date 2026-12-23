@@ -18,15 +18,11 @@ import './feed.css';
 const FEATURES: (ExampleFeature | 'All')[] = ['All', 'make', 'muse', 'collections', 'model'];
 const KINDS: (ExampleKind | 'All')[] = ['All', 'image', 'video'];
 
+// A stranger's Examples list shows only rows that have fired for real — a row still waiting on
+// its preview (see exampleGallery.ts's manifest note) is unfinished work, not a thing to show.
+const LIVE_EXAMPLES = SHOWCASE_EXAMPLES.filter(isFired);
+
 function Media({ example }: { example: ShowcaseExample }) {
-  if (!isFired(example)) {
-    return (
-      <div className="empty" style={{ height: '100%' }}>
-        <div className="t">Not generated yet</div>
-        <div className="s">This row is real and launchable — its preview lands once it's fired.</div>
-      </div>
-    );
-  }
   if (example.kind === 'video') {
     return <video src={example.mediaUrl} poster={example.thumbUrl} muted loop playsInline preload="metadata" />;
   }
@@ -82,9 +78,9 @@ export function Examples() {
   const [kind, setKind] = useState<ExampleKind | 'All'>('All');
   const [style, setStyle] = useState<string | 'All'>('All');
 
-  const styles = useMemo(() => ['All', ...distinctStyles(SHOWCASE_EXAMPLES)] as (string | 'All')[], []);
+  const styles = useMemo(() => ['All', ...distinctStyles(LIVE_EXAMPLES)] as (string | 'All')[], []);
   const shown = useMemo(
-    () => applyExampleFilters(SHOWCASE_EXAMPLES, feature, kind, style),
+    () => applyExampleFilters(LIVE_EXAMPLES, feature, kind, style),
     [feature, kind, style],
   );
 
@@ -101,22 +97,31 @@ export function Examples() {
           </div>
         </div>
 
-        <div className="cat-toolbar cat-narrow" role="group" aria-label="Narrow the examples">
-          <FacetRow label="What it is" options={FEATURES} value={feature} onChange={setFeature}
-            display={(v) => (v === 'All' ? 'All' : FEATURE_LABEL[v as ExampleFeature])} />
-          <FacetRow label="Kind" options={KINDS} value={kind} onChange={setKind} />
-          <FacetRow label="Style" options={styles} value={style} onChange={setStyle} />
-        </div>
-
-        {shown.length === 0 ? (
+        {LIVE_EXAMPLES.length === 0 ? (
           <div className="empty">
-            <div className="t">No example matches that combination</div>
-            <div className="s">Clear a facet above to see more.</div>
+            <div className="t">No examples are live yet</div>
+            <div className="s">Check back soon — the showcase set is still being made.</div>
           </div>
         ) : (
-          <div className="feed-grid">
-            {shown.map((example) => <ExampleTile key={example.id} example={example} />)}
-          </div>
+          <>
+            <div className="cat-toolbar cat-narrow" role="group" aria-label="Narrow the examples">
+              <FacetRow label="What it is" options={FEATURES} value={feature} onChange={setFeature}
+                display={(v) => (v === 'All' ? 'All' : FEATURE_LABEL[v as ExampleFeature])} />
+              <FacetRow label="Kind" options={KINDS} value={kind} onChange={setKind} />
+              <FacetRow label="Style" options={styles} value={style} onChange={setStyle} />
+            </div>
+
+            {shown.length === 0 ? (
+              <div className="empty">
+                <div className="t">No example matches that combination</div>
+                <div className="s">Clear a facet above to see more.</div>
+              </div>
+            ) : (
+              <div className="feed-grid">
+                {shown.map((example) => <ExampleTile key={example.id} example={example} />)}
+              </div>
+            )}
+          </>
         )}
       </div></div>
     </AppShell>
