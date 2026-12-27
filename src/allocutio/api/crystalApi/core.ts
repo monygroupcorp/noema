@@ -18,6 +18,7 @@ import { ownerKeyOf } from '../../../crystal/ownerKey.js'
 import type { GrantSafeguards } from '../../../crystal/modelLicense.js'
 import { licenseUseTerms } from '../../../crystal/modelLicense.js'
 import { useTermsVerdict, territoryVerdict } from '../../../crystal/useTerms.js'
+import { heldVerdict } from '../../../crystal/GenerationHold.js'
 import type { CrystalApiDeps } from '../CrystalApi.js'
 import { PLATFORM_ANIMA_ID, PRIVATE_PRESIGN_TTL_SECONDS, CANCELLED_BY_OWNER } from './support.js'
 
@@ -81,6 +82,31 @@ export abstract class CrystalApiCore {
       originCountry,
     })
     if (!verdict.ok) throw Errors.territoryExcluded(verdict.country, verdict.terms)
+  }
+
+  /**
+   * Refuse a run of a flow held off public serving (`Modus.disabled` /
+   * `Intella.disabled`), independent of licence terms or territory. See the call site in
+   * `invokeFlow`; the collections writes that dispatch new paid pieces ask the same, same
+   * reasons as `_assertUseTerms`/`_assertTerritory`. Walks the flow's composite steps and
+   * saved-from lineage too (`GenerationHold.heldVerdict`), so a held flow or weight cannot be
+   * run by composing around it or saving a copy of it. `modusId` names the top-level flow for
+   * the error when `modus` itself is the held one.
+   */
+  protected async _assertNotHeld(
+    modus: Pick<Modus, 'disabled' | 'gradus' | 'intellae' | 'fonte'> | null,
+    modusId: string | undefined,
+  ): Promise<void> {
+    const verdict = await heldVerdict(
+      modus,
+      modusId,
+      (id) => this.deps.modorum.find(id),
+      async (id) => (await this.deps.intellarum?.find(id))?.disabled === true,
+    )
+    if (verdict.ok) return
+    if (verdict.reason === 'flow') throw Errors.flowHeld(verdict.modusId)
+    if (verdict.reason === 'model') throw Errors.modelHeld(verdict.intellaId)
+    throw Errors.generationHoldUnresolved()
   }
 
   /**

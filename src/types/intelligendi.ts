@@ -284,6 +284,11 @@ export interface Intella {
    * record is never hard-deleted. Distinct from `access`: a `canonica: true` record is
    * public by definition regardless of `access`, so `disabled` is the one lever that can
    * pull a canonical record out of the catalog without touching that invariant.
+   *
+   * Also refused at the pin boundary (`pinnedModelResolver.resolvePinnedModel`) and at the run
+   * entry point for any modus that bakes it into `Modus.intellae` (`CrystalApiCore._assertNotHeld`)
+   * — a caller who already knows a disabled id cannot pin or bake it in to run it anyway, which is
+   * what makes this a hold rather than only a listing filter.
    */
   disabled?: boolean
 

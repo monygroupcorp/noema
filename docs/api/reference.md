@@ -15599,6 +15599,10 @@ Every failed request returns the uniform envelope `{ error: { code, message, ret
 | `terms.suspended` | 403 | no |
 | `terms.unknown` | 503 | no |
 | `territory.excluded` | 403 | no |
+| `generation.flow_held` | 403 | no |
+| `generation.model_held` | 403 | no |
+| `generation.hold_unresolved` | 503 | no |
+| `generation.training_base_held` | 403 | no |
 | `not_found.terms` | 404 | no |
 | `secret.required` | 422 | no |
 | `deposit.price_unavailable` | 422 | no |

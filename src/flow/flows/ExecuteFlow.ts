@@ -11,6 +11,8 @@ import { dispatchInceptio } from '../../execution/dispatchInceptio.js'
 import { isMediaRef } from '../../crystal/MediaFetcher.js'
 import { useTermsVerdict, type TermsAcceptance } from '../../crystal/useTerms.js'
 import { licenseUseTerms } from '../../crystal/modelLicense.js'
+import { heldVerdict, heldTrainingBase } from '../../crystal/GenerationHold.js'
+import { TRAINING_MODUS_ID } from '../../crystal/MandatumRunner.js'
 
 // ---------------------------------------------------------------------------
 // ExecuteFlow state types
@@ -635,6 +637,41 @@ export class ExecuteFlow implements Flow {
       accepted: async () => this.deps.useTerms?.accepted(ctx.identity),
       ...(this.deps.useTerms ? { strikes: (id: string) => this.deps.useTerms!.strikes(ctx.identity, id) } : {}),
     })
+    // Generation hold: refuses a held flow, or one that bakes in a held weight, the same pure
+    // verdict `CrystalApi.invokeFlow` uses, same as this facade already does for
+    // `useTermsVerdict`/`ownedAditusVerdict` above and below. Walks the same composite/fork
+    // lineage, so a spell wrapping a held flow is refused here too.
+    const held = await heldVerdict(
+      casting,
+      state.modusId,
+      (id) => this.deps.modorum.find(id),
+      async (id) => (await this.deps.intellarum?.find(id))?.disabled === true,
+    )
+    if (!held.ok) {
+      return {
+        primitives: [{
+          kind: 'Detail',
+          label: 'Not available',
+          content: 'This flow is not available right now.',
+          actions: [{ id: 'cancel', label: '✕' }],
+        }],
+      }
+    }
+    // Same hold, the TRAINING half: `/train` reaches `modus.aitoolkit-training` through this
+    // same `_submit`, so a new LoRA trained on a held base over chat needs the same
+    // `heldTrainingBase` check `invokeFlow`'s training-admission block runs. `baseModel` is
+    // free text (`aditus.baseModel`), not something `heldVerdict`'s Modus/Intella walk above
+    // can see.
+    if (state.modusId === TRAINING_MODUS_ID && typeof state.aditus.baseModel === 'string' && heldTrainingBase(state.aditus.baseModel)) {
+      return {
+        primitives: [{
+          kind: 'Detail',
+          label: 'Not available',
+          content: 'Training on this base model is not available right now.',
+          actions: [{ id: 'cancel', label: '✕' }],
+        }],
+      }
+    }
     if (!terms.ok) {
       // Set CONFIGURE regardless of which step called `_submit` (the conversational
       // reply shortcut and RESULT's "continue the chat" path both land here too), so the
@@ -733,8 +770,10 @@ export class ExecuteFlow implements Flow {
 
   private async _buildBrowseStep(state: ExecuteFlowState): Promise<Step> {
     const all = await this.deps.modorum.list({ genus: 'atomicus' })
-    // Since Modus doesn't have a category field, we return all atomicus for now
-    const items = all.map(m => ({ id: m.id, label: m.nomen, description: m.ministerium }))
+    // Since Modus doesn't have a category field, we return all atomicus for now. A held flow
+    // (`Modus.disabled`) is excluded the same way `CrystalApi.listFlows` excludes it from
+    // `GET /v1/flows` — this is the chat surface's equivalent public listing.
+    const items = all.filter(m => !m.disabled).map(m => ({ id: m.id, label: m.nomen, description: m.ministerium }))
     const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
     const page = state.browsePageIndex
     const pageItems = items.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)

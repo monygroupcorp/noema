@@ -992,11 +992,19 @@ export const INTELLA_QWEN_IMAGE_2_1_VAE: Intella = {
 // rendering survives the LoRA. Hosted on our HF org; sha256 verified against the published
 // weights file on 2026-12-01. License follows the base: Qwen Research License — the listing
 // carries the exact attribution the model card states (see `description`).
+//
+// HELD off public serving: `commercialUse:'no'` above is the LICENSE axis (bars catalog
+// PROMOTION of a third-party import) and does not by itself remove an already-canonical seed
+// like this one from `listModels` (`readPublicCatalog` filters only on `disabled`, not
+// `commercialUse`). `disabled: true` is the SEPARATE hold that pulls this LoRA from the public
+// `/v1/models` listing AND refuses pinning/running it server-side
+// (`pinnedModelResolver.resolvePinnedModel`), fail-closed.
 export const INTELLA_CHEESEWORLD_QWENIMAGE: Intella = {
   id: 'intella.cheeseworld-qwenimage',
   nomen: 'CHEESEWORLD · Qwen-Image-2.1 LoRA',
   license: 'qwen-research',
-  commercialUse: 'no',             // fail-closed, same posture as the base — pending Alibaba's grant
+  commercialUse: 'no',             // fail-closed, same posture as the base
+  disabled: true,                  // held off public serving — see header above
   genus: 'lora',
   architectura: 'lora',
   familia: 'qwen-image-2-1',

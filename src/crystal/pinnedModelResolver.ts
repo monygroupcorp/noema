@@ -82,6 +82,13 @@ export async function resolvePinnedModel(
   }
   if (!intella) return { ok: false, token, reason: 'unresolved' }
 
+  // A held model (`Intella.disabled`) is already hidden from `listModels`/`readPublicCatalog`;
+  // this is the fail-closed half — a caller who already knows its id, slug or trigger still
+  // cannot pin it to run it. Reusing
+  // 'forbidden' rather than adding a reason: the caller-visible fact is the same ("not accessible"),
+  // and `invokeFlow`/`CrystalApi.ts` already map it to `Errors.modelForbidden`.
+  if (intella.disabled) return { ok: false, token, reason: 'forbidden' }
+
   if (intella.access === 'private' && !ownsBy(intella, ownerKey)) {
     return { ok: false, token, reason: 'forbidden' }
   }

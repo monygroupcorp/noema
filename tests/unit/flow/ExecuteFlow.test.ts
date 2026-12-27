@@ -6,6 +6,8 @@ import type { FlowContext, PrimitiveEvent, Step, Resolution } from '../../../src
 import type { Modus } from '../../../src/types/modus.js'
 import type { Actum } from '../../../src/types/actum.js'
 import { MODUS_DATASET_CAPTION, MODUS_DATASET_DECOMPOSE } from '../../../src/crystal/seeds/modi.js'
+import { TRAINING_MODUS_ID } from '../../../src/crystal/MandatumRunner.js'
+import type { Intella } from '../../../src/types/intelligendi.js'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -1471,4 +1473,101 @@ test('a private output is carried as media, never swept into the result text', a
   if (primitive.kind !== 'Result') return
   assert.deepEqual(primitive.media, [{ url: marker, type: 'image' }], 'the marker is media, typed by its extension')
   assert.equal(primitive.textContent, 'seed: 4242', 'and it is nowhere in the text')
+})
+
+// ── Generation hold ──────────────────────────────────────────────────────────────────────────
+//
+// These pin that `_submit` refuses a held flow, a flow baking in a held weight, and a training
+// run naming a held base, before anything dispatches — the same way the terms-required tests
+// above pin the licence gate.
+
+test('_submit refuses a held (disabled) flow with "Not available", before anything dispatches', async () => {
+  const held = makeModus({ id: 'mod-held', disabled: true })
+  const deps = makeDeps({
+    modorum: { find: async () => held, register: async () => {}, update: async () => { throw new Error('not implemented') }, list: async () => [] },
+    cursorum: { register: () => {}, resolve: () => ({ reserve: async () => 100n, run: async () => { throw new Error('cursor must not run on a refused run') } }) },
+  })
+  const flow = new ExecuteFlow(deps)
+  const ctx = makeCtx({ state: { modusId: 'mod-held', step: 'CONFIGURE', aditus: { prompt: 'a cat' }, browsePageIndex: 0 } })
+
+  const step = await flow.enter(ctx)
+  assertStep(step)
+  const detail = step.primitives[0]
+  assert.equal(detail.kind, 'Detail')
+  if (detail.kind !== 'Detail') return
+  assert.equal(detail.label, 'Not available')
+})
+
+test('_submit refuses a flow baking in a held (disabled) model too, by weight not just by flow id', async () => {
+  const bakesHeldWeight = makeModus({ id: 'mod-bakes-held', intellae: [{ id: 'intella.held-lora', role: 'lora' }] })
+  const heldIntella = { id: 'intella.held-lora', disabled: true } as Intella
+  const deps = makeDeps({
+    modorum: { find: async () => bakesHeldWeight, register: async () => {}, update: async () => { throw new Error('not implemented') }, list: async () => [] },
+    intellarum: { find: async (id: string) => (id === heldIntella.id ? heldIntella : null) } as unknown as ExecuteFlowDeps['intellarum'],
+    cursorum: { register: () => {}, resolve: () => ({ reserve: async () => 100n, run: async () => { throw new Error('cursor must not run on a refused run') } }) },
+  })
+  const flow = new ExecuteFlow(deps)
+  const ctx = makeCtx({ state: { modusId: 'mod-bakes-held', step: 'CONFIGURE', aditus: { prompt: 'a cat' }, browsePageIndex: 0 } })
+
+  const step = await flow.enter(ctx)
+  assertStep(step)
+  const detail = step.primitives[0]
+  assert.equal(detail.kind, 'Detail')
+  if (detail.kind !== 'Detail') return
+  assert.equal(detail.label, 'Not available')
+})
+
+test('_submit refuses training a new LoRA on a held base model, before anything dispatches', async () => {
+  const trainingModus = makeModus({
+    id: TRAINING_MODUS_ID,
+    aditus: { baseModel: { type: 'text', required: true, description: 'base' } },
+  })
+  const deps = makeDeps({
+    modorum: { find: async () => trainingModus, register: async () => {}, update: async () => { throw new Error('not implemented') }, list: async () => [] },
+    cursorum: { register: () => {}, resolve: () => ({ reserve: async () => 100n, run: async () => { throw new Error('cursor must not run on a refused run') } }) },
+  })
+  const flow = new ExecuteFlow(deps)
+  const ctx = makeCtx({ state: { modusId: TRAINING_MODUS_ID, step: 'CONFIGURE', aditus: { baseModel: 'qwen-image-2.1' }, browsePageIndex: 0 } })
+
+  const step = await flow.enter(ctx)
+  assertStep(step)
+  const detail = step.primitives[0]
+  assert.equal(detail.kind, 'Detail')
+  if (detail.kind !== 'Detail') return
+  assert.equal(detail.label, 'Not available')
+  assert.match(detail.content, /[Tt]raining/)
+})
+
+test('_submit lets an ordinary, non-held flow through unaffected (no false positive from the hold gate)', async () => {
+  const flow = new ExecuteFlow(makeDeps())
+  const ctx = makeCtx({ state: { modusId: 'mod-1', step: 'CONFIGURE', aditus: { prompt: 'a cat' }, browsePageIndex: 0 } })
+
+  const step = await flow.enter(ctx)
+  assertStep(step)
+  assert.equal(step.primitives[0].kind, 'Result', 'an unheld flow still runs to completion')
+})
+
+test('BROWSE_TOOLS excludes a held (disabled) flow from the picker, the chat surface\'s own public listing', async () => {
+  const deps = makeDeps({
+    modorum: {
+      find: async () => makeModus(),
+      register: async () => {},
+      update: async () => { throw new Error('not implemented') },
+      list: async () => [
+        makeModus({ id: 'mod-image-1', nomen: 'Flux Schnell' }),
+        makeModus({ id: 'mod-image-2', nomen: 'Qwen-Image-2.1', disabled: true }),
+      ],
+    },
+  })
+  const flow = new ExecuteFlow(deps)
+  const ctx = makeCtx()
+  await flow.enter(ctx)
+  await flow.handle(ctx, { kind: 'select', selectedId: 'create' })
+  const result = await flow.handle(ctx, { kind: 'select', selectedId: 'image' })
+  assertStep(result)
+  const p = result.primitives[0]
+  assert.equal(p.kind, 'Paginate')
+  if (p.kind !== 'Paginate') return
+  assert.ok(!p.items.some(i => i.id === 'mod-image-2'), 'the held flow never appears in the browse list')
+  assert.ok(p.items.some(i => i.id === 'mod-image-1'), 'an unheld flow still appears')
 })
