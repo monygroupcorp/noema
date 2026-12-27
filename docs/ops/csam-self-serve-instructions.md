@@ -1,15 +1,16 @@
 # CSAM detection — self-serve instructions
 
-**Who this is for:** rth, acting alone. **What this document does:** tells you which free
-services to sign up for and which registration to start. **What it does not do:** it does not
-sign up for anything, does not submit any application, does not register anything, does not
-pay anyone, and does not retain outside counsel or an outside firm on your behalf. Every
-account, click, and form submission below is yours to do.
+**Who this is for:** whoever at the company is doing these sign-ups directly, without a paid
+vendor or outside counsel. **What this document does:** names which free services to sign up
+for and which registration to start. **What it does not do:** it does not sign up for
+anything, does not submit any application, does not register anything, does not pay anyone,
+and does not retain outside counsel or an outside firm. Every account, click, and form
+submission below is the operator's own to do.
 
-This exists because of the 2026-12-25 ruling on this goal: no paid service is being brought on
-and no outside firm is being retained for this. What's left is free self-registration, which
-you can do yourself. See `docs/legal/csam-detection-vendors.md` for the full vendor comparison
-and reasoning — this document only extracts the free, self-serve steps from it.
+No paid vendor is contracted and no outside firm is retained for this; what's left is free
+self-registration, done directly by the company. See `docs/legal/csam-detection-vendors.md`
+for the full vendor comparison and reasoning — this document only extracts the free, self-serve
+steps from it.
 
 ## The two free baselines
 
