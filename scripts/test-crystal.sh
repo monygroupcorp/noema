@@ -54,7 +54,7 @@ if [ -z "${MONGO_PASS:-}" ] && [ -z "${MONGODB_URI:-}" ]; then
   # Docker's default nofile ulimit (1024) is too low for this suite: ~200 test files each open
   # their own MongoClient against this one mongod, and WiredTiger panics ("Too many open
   # files") well before that ceiling under concurrent node:test execution.
-  docker run -d --name "$CONTAINER" -p 27017:27017 --ulimit nofile=64000:64000 mongo:7 --replSet rs0 --bind_ip_all >/dev/null
+  docker run -d --name "$CONTAINER" -p 127.0.0.1:27017:27017 --ulimit nofile=64000:64000 mongo:7 --replSet rs0 --bind_ip_all >/dev/null
 
   until docker exec "$CONTAINER" mongosh --quiet --eval 'db.runCommand({ ping: 1 })' >/dev/null 2>&1; do sleep 1; done
   docker exec "$CONTAINER" mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })' >/dev/null
