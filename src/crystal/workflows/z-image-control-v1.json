@@ -13,7 +13,7 @@
   ],
   "inputTemplate": {
     "1":  { "class_type": "LoadImage",                  "inputs": { "image": "PLACEHOLDER" } },
-    "2":  { "class_type": "ImageScaleToMaxDimension",   "inputs": { "upscale_method": "lanczos", "max_dimension": 1024, "image": ["1", 0] } },
+    "2":  { "class_type": "ImageScaleToMaxDimension",   "inputs": { "upscale_method": "lanczos", "largest_size": 1024, "image": ["1", 0] } },
     "3":  { "class_type": "Canny",                      "inputs": { "low_threshold": 0.1, "high_threshold": 0.32, "image": ["2", 0] } },
     "4":  { "class_type": "GetImageSize",               "inputs": { "image": ["3", 0] } },
     "6":  { "class_type": "EmptySD3LatentImage",        "inputs": { "batch_size": 1, "width": ["4", 0], "height": ["4", 1] } },
@@ -37,7 +37,7 @@
     "/13/inputs/cfg":             "guidance",
     "/1/inputs/image":            "image",
     "/20/inputs/text":            "prompt",
-    "/2/inputs/max_dimension":    "max_dimension",
+    "/2/inputs/largest_size":     "max_dimension",
     "/3/inputs/low_threshold":    "canny_low",
     "/3/inputs/high_threshold":   "canny_high",
     "/16/inputs/strength":        "control_strength"
