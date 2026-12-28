@@ -23,7 +23,7 @@ import { publishNote, publishOutcome, type Editio } from '../lib/editio';
 
 // Deterministic tile gradient from the model id — distinct-looking cards without
 // inventing per-model artwork the backend doesn't have.
-function tileBg(id: string): string {
+export function tileBg(id: string): string {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const a = h % 360;

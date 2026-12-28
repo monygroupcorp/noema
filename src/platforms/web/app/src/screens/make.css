@@ -1,0 +1,186 @@
+/* Make screen (simple-studio-design look card 2026-12-22-bgf2hk, ruled "design passes"). */
+
+.make-screen {
+  --mk-bg: #08090A;
+  --mk-surface: #0c0e10;
+  --mk-border: #1c2024;
+  --mk-text: #e7eaef;
+  --mk-text-muted: #8b929c;
+  --mk-text-subtle: #747b85;
+  --mk-accent: #5b8cff;
+  --mk-accent-subtle: rgba(91, 140, 255, 0.10);
+  --mk-radius: 10px;
+
+  background: var(--mk-bg);
+  color: var(--mk-text);
+  min-height: 100vh;
+  font-family: -apple-system, system-ui, sans-serif;
+}
+
+.make-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--mk-border);
+}
+.make-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.make-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #8fb0ff, #2b2e6b 70%);
+}
+.make-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: var(--mk-text);
+  border: 1px solid var(--mk-border);
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: var(--mk-surface);
+  white-space: nowrap;
+}
+.make-meter .m { color: var(--mk-text-muted); }
+
+.make-panel { padding: 16px; max-width: 520px; margin: 0 auto; }
+
+.make-promptbox {
+  width: 100%;
+  background: var(--mk-surface);
+  border: 1px solid var(--mk-border);
+  border-radius: var(--mk-radius);
+  padding: 12px 14px;
+  font-size: 0.92rem;
+  color: var(--mk-text);
+  min-height: 64px;
+  resize: vertical;
+  font-family: inherit;
+}
+.make-promptbox:focus {
+  outline: none;
+  border-color: var(--mk-accent);
+  box-shadow: 0 0 0 3px var(--mk-accent-subtle);
+}
+.make-promptbox::placeholder { color: var(--mk-text-muted); }
+
+.make-sectionlabel {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mk-text-subtle);
+  margin: 16px 0 8px;
+}
+
+.make-modelrow { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.make-modelrow-loading { font-size: 0.8rem; color: var(--mk-text-subtle); padding: 8px 0; }
+.make-modeltile {
+  flex: 0 0 auto;
+  width: 74px;
+  text-align: center;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.make-modeltile .make-pic {
+  width: 74px;
+  height: 74px;
+  border-radius: 10px;
+  border: 1.5px solid var(--mk-border);
+  position: relative;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+}
+.make-modeltile.selected .make-pic {
+  border-color: var(--mk-accent);
+  box-shadow: 0 0 0 3px var(--mk-accent-subtle);
+}
+.make-tilename {
+  font-size: 0.68rem;
+  color: var(--mk-text-muted);
+  margin-top: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.make-modeltile.selected .make-tilename { color: var(--mk-text); }
+
+.make-chiprow { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.make-chip {
+  font-size: 0.72rem;
+  border: 1px solid var(--mk-border);
+  border-radius: 999px;
+  padding: 5px 11px;
+  color: var(--mk-text-muted);
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+.make-chip.active {
+  border-color: var(--mk-accent);
+  color: var(--mk-text);
+  background: var(--mk-accent-subtle);
+}
+
+.make-btn {
+  margin-top: 16px;
+  width: 100%;
+  background: var(--mk-accent);
+  color: #06070a;
+  border: none;
+  border-radius: var(--mk-radius);
+  padding: 13px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-align: center;
+  cursor: pointer;
+  font-family: inherit;
+}
+.make-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.make-shelfhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+.make-shelfhead .make-sectionlabel { margin: 0; }
+.make-seeall {
+  font-size: 0.72rem;
+  color: var(--mk-text-subtle);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+.make-resultshelf { display: flex; gap: 10px; overflow-x: auto; margin-top: 8px; }
+.make-resulttile { flex: 0 0 auto; width: 92px; display: block; text-decoration: none; }
+.make-resulttile .make-pic {
+  width: 92px;
+  height: 92px;
+  border-radius: 9px;
+  border: 1px solid var(--mk-border);
+  object-fit: cover;
+  display: block;
+}
+.make-tilemeta {
+  font-size: 0.68rem;
+  color: var(--mk-text-subtle);
+  margin-top: 4px;
+}
+
+@media (min-width: 760px) {
+  .make-panel { max-width: 680px; padding: 24px; }
+  .make-modelrow { flex-wrap: wrap; overflow: visible; }
+}

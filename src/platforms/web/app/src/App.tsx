@@ -34,6 +34,7 @@ const PlateLab = import.meta.env.DEV
   : null;
 const Projects = lazy(() => import('./screens/Projects').then((m) => ({ default: m.Projects })));
 const Dashboard = lazy(() => import('./screens/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Make = lazy(() => import('./screens/Make').then((m) => ({ default: m.Make })));
 const ProjectHub = lazy(() => import('./screens/ProjectHub').then((m) => ({ default: m.ProjectHub })));
 const Datasets = lazy(() => import('./screens/Datasets').then((m) => ({ default: m.Datasets })));
 const Dataset = lazy(() => import('./screens/Dataset').then((m) => ({ default: m.Dataset })));
@@ -118,6 +119,7 @@ export function App() {
       {/* Marketing Landing owns the root; the app shell's Home/dashboard is /app. */}
       <Route path="/" element={<Landing />} />
       <Route path="/app" element={lazyEl(<Dashboard />)} />
+      <Route path="/make" element={lazyEl(<Make />)} />
       <Route path="/chat" element={lazyEl(<Chat />)} />
       <Route path="/datasets" element={lazyEl(<Datasets />)} />
       <Route path="/datasets/:id" element={lazyEl(<Dataset />)} />
