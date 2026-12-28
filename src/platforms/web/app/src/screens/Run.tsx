@@ -9,7 +9,7 @@ import { Lightbox } from '../components/Lightbox';
 import { ReportOutput } from '../shell/ReportOutput';
 import { api, type SettledRun } from '../lib/api';
 import { flowSummaries } from '../lib/flows';
-import { toUI } from './Catalog';
+import { dedupeFlowNames, toUI } from './Catalog';
 
 type StepState = 'done' | 'active' | 'pending';
 
@@ -49,7 +49,7 @@ export function Run() {
     if (id) return;
     let live = true;
     api.listRuns({ limit: 8 }).then((p) => { if (live) setRecent(p.runs); }).catch(() => { if (live) setRecent([]); });
-    flowSummaries().then((list) => { if (live) setFlows(list.map(toUI)); }).catch(() => { if (live) setFlows([]); });
+    flowSummaries().then((list) => { if (live) setFlows(dedupeFlowNames(list.map(toUI))); }).catch(() => { if (live) setFlows([]); });
     return () => { live = false; };
   }, [id]);
 

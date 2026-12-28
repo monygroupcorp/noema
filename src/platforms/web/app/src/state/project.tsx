@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { PROJECTS, fromRemote, type Project } from '../lib/projects';
+import { fromRemote, type Project } from '../lib/projects';
 import { api } from '../lib/api';
 import { useSession } from './session';
 
@@ -11,7 +11,8 @@ import { useSession } from './session';
 // localStorage keeps the per-project VIEW OVERLAY (chats/cards/canvases/gens — which have no
 // backend store yet) plus a fast-paint cache. Keys are NAMESPACED by the active animaId
 // (`noema-<scope>-projects` / `noema-<scope>-project`) — switching accounts swaps the whole
-// workspace. The ANON path (no animaId) stays local-only, seeded from the PROJECTS mock.
+// workspace. The ANON path (no animaId) stays local-only, seeded with a lone placeholder
+// Personal project — the same as an empty identified account (a stranger gets no demo splash).
 // Legacy un-namespaced keys are read as a one-time seed fallback (non-destructive).
 export type HoldingKind = 'dataset' | 'model' | 'collection';
 const HOLDING_FIELD: Record<HoldingKind, 'datasetIds' | 'modelIds' | 'collectionIds'> = {
@@ -78,10 +79,11 @@ const placeholderPersonal = (): Project => ({
   datasetIds: [], modelIds: [], collectionIds: [],
 });
 
-// Initial paint: cached list if present; else the mock for anon, a lone placeholder for
-// identified (the backend fetch fills it — showing demo projects to a real account would lie).
-const initialProjects = (scope: string, identified: boolean): Project[] =>
-  cachedProjects(scope) ?? (identified ? [placeholderPersonal()] : PROJECTS.map(normalize));
+// Initial paint: cached list if present; else a lone placeholder — identified's backend fetch
+// fills it in, and anon gets no demo splash either: a stranger's Home is empty until they make
+// something, never seeded fake projects.
+const initialProjects = (scope: string): Project[] =>
+  cachedProjects(scope) ?? [placeholderPersonal()];
 const loadActiveId = (scope: string): string =>
   localStorage.getItem(activeKey(scope)) ?? localStorage.getItem('noema-project') ?? 'personal';
 
@@ -90,7 +92,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const scope = activeAnimaId ?? 'anon';
   const identified = activeAnimaId != null;
 
-  const [projects, setProjects] = useState<Project[]>(() => initialProjects(scope, identified));
+  const [projects, setProjects] = useState<Project[]>(() => initialProjects(scope));
   const [id, setId] = useState<string>(() => loadActiveId(scope));
   // On account switch, re-hydrate the whole workspace from the new scope. The render-time
   // state sync (React's "adjust state on prop change" pattern) keeps projects/id consistent
@@ -98,7 +100,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [loadedScope, setLoadedScope] = useState<string>(scope);
   if (loadedScope !== scope) {
     setLoadedScope(scope);
-    setProjects(initialProjects(scope, identified));
+    setProjects(initialProjects(scope));
     setId(loadActiveId(scope));
   }
 

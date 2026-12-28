@@ -11,7 +11,7 @@ import { isPinned, togglePin, usePins } from '../lib/pins';
 // compliance-sensitive: license especially must never be fabricated).
 // `verb` is the canon-verb axis (make/effect/animate/... , noema-054's resolver via
 // `modusGenus`) — parallel to `media` (the categoria/modality axis), not a replacement.
-interface UIFlow { id: string; name: string; media: string; version: string; verb: string }
+interface UIFlow { id: string; name: string; media: string; version: string; verb: string; variant: string }
 
 // Modality swatch colour — the same five tokens the canvas ports use, promoted
 // to shared --m-* tokens in noema-theme.css (one palette, two surfaces).
@@ -41,15 +41,33 @@ export const SORTS: { key: SortKey; label: string }[] = [
 // BuyCreditsModal.test.ts), so screen tests exercise exported pure logic and static markup.
 export function toUI(f: FlowSummary): UIFlow {
   const nomen = (typeof f.nomen === 'string' && f.nomen) || f.id;
-  const name = nomen.split('—')[0].trim();
+  const [head, ...rest] = nomen.split('—');
   const media = (typeof f.categoria === 'string' && f.categoria) || 'other';
   return {
     id: f.id,
-    name,
+    name: head.trim(),
+    // The part of `nomen` after the em-dash — what distinguishes two flows that share a
+    // base name (e.g. "MOSS-Image — text to image" vs "MOSS-Image — instruction edit").
+    // Kept separately so `dedupeFlowNames` can fold it back in only where names collide.
+    variant: rest.join('—').trim(),
     media,
     version: (typeof f.versio === 'string' && f.versio) || '',
     verb: (typeof f.modusGenus === 'string' && f.modusGenus) || 'other',
   };
+}
+
+// The catalogue's display name is the model's identity to a stranger, and `toUI` deliberately
+// drops everything after the em-dash to keep it short — which collapses two different flows
+// that share a base model name ("MOSS-Image — text to image" and "MOSS-Image — instruction
+// edit" both read as "MOSS-Image") into what looks like one duplicated row. Restore the
+// dropped variant text, but only for the names that actually collide, so the common case stays
+// as short as it already was.
+export function dedupeFlowNames(flows: UIFlow[]): UIFlow[] {
+  const counts = new Map<string, number>();
+  for (const f of flows) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
+  return flows.map((f) =>
+    (counts.get(f.name) ?? 0) > 1 && f.variant ? { ...f, name: `${f.name} — ${f.variant}` } : f,
+  );
 }
 
 // The distinct canon verbs present in the fetched flow list, sorted — no hardcoded
@@ -139,7 +157,7 @@ export function Catalog() {
     flowSummaries()
       .then((list) => {
         if (!live) return;
-        setFlows(list.map(toUI));
+        setFlows(dedupeFlowNames(list.map(toUI)));
         // noema/user-behaviour-corpus clause 2 — one catalog_view per mount, once the
         // list is actually known (not on every re-render of this effect's deps, which
         // are empty, so this already fires at most once per mount).

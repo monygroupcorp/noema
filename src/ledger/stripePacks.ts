@@ -168,6 +168,7 @@ export interface ProMonthlyView {
   /** Display credits = `monthlyImpetus / 10`, matching `PackView.credits`. */
   creditsPerMonth: number
   rolloverCycles: number
+  /** Plan display name (e.g. "Pro Monthly") -- derived from the plan label, no jargon/raw impetus. */
   label: string
 }
 
@@ -177,6 +178,6 @@ export function proMonthlyView(): ProMonthlyView {
     usd: PRO_MONTHLY.usd,
     creditsPerMonth: Number(PRO_MONTHLY.monthlyImpetus) / 10,
     rolloverCycles: PRO_MONTHLY.rolloverCycles,
-    label: PRO_MONTHLY.label,
+    label: PRO_MONTHLY.label.split('—')[0].trim(),   // "Pro Monthly — 57,200 impetus/mo" → "Pro Monthly"
   }
 }
