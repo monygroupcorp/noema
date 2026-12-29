@@ -374,6 +374,15 @@ export interface Modus {
   /** True = platform-owned canonical modus. False = community-published. */
   canonica: boolean
 
+  /**
+   * Admin/ops hold: pulls this modus out of the public catalog read (`listFlows`) while leaving
+   * it registered, same lever as `Intella.disabled`. Listing is not enforcement on its own — the
+   * run entry point (`CrystalApiCore._assertNotHeld`) separately refuses a run of a held modus,
+   * and of any modus that reaches one through a `gradus` step or a `fonte` lineage, so a held flow
+   * cannot be run by naming it directly, by composing around it, or by saving a copy of it.
+   */
+  disabled?: boolean
+
   /** Community star count — embedded count for fast catalog sorting */
   stellae?: number
 

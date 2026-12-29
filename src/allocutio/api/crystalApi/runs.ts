@@ -12,6 +12,7 @@ import { dispatchInceptio } from '../../../execution/dispatchInceptio.js'
 import { toRunDetail, toRunOrder, toSettledRun, toEarning } from '../runProjection.js'
 import { HOURLY_CRON, ORDER_MAX_RUNS, ORDER_WINDOW_MS, TRAINING_MODUS_ID } from '../../../crystal/MandatumRunner.js'
 import { resolveBasePreset } from '../../../crystal/aitkConfig.js'
+import { heldTrainingBase } from '../../../crystal/GenerationHold.js'
 import { describeFlow, type FlowDescription, type DescribableModus } from '../aditusToJsonSchema.js'
 import { Errors, ApiError } from '../errors.js'
 import { CANON_VERBS } from '../../../crystal/canonVerbs.js'
@@ -120,6 +121,11 @@ export abstract class CrystalApiRuns extends CrystalApiCore {
     // reserved.
     await this._assertTerritory(resolvedModus, opts.originCountry)
 
+    // Generation hold: a flow or weight held off public serving (`Modus.disabled` /
+    // `Intella.disabled`), independent of licence terms or territory. Refused HERE, same
+    // boundary as the two checks above.
+    await this._assertNotHeld(resolvedModus, modusId)
+
     // Undeclared inputs are refused AT THIS BOUNDARY (noema-314). A submitted aditus key the
     // resolved modus does not declare is not carried into the run: the port never reaches a
     // cursor, so a misspelled or invented key would otherwise be accepted, dropped, and billed
@@ -193,11 +199,17 @@ export abstract class CrystalApiRuns extends CrystalApiCore {
     // known but might exist upstream" case to stay tolerant for. Refused HERE, same boundary and
     // "costs nothing" reasoning as the constraint check above: `resolveBasePreset` otherwise
     // throws a plain Error deep inside the cursor (after a pod may already be provisioning),
-    // which surfaced live as an unhandled `internal.error` 500 — baseModel 'qwen-image-2.1' is a
-    // preset that exists only on an unmerged branch, not here.
+    // which surfaced live as an unhandled `internal.error` 500.
+    //
+    // A resolvable `baseModel` is then checked against the generation hold (`heldTrainingBase`,
+    // GenerationHold.ts) — the training modus itself carries no held weight for `_assertNotHeld`
+    // above to see, since the base being trained on is free text the caller supplies here, not a
+    // declared `Modus.intellae` entry. Refused for the same reason `_assertNotHeld` is: a held
+    // base covers training a NEW LoRA on it same as running an already-seeded one.
     if (modusId === TRAINING_MODUS_ID && effectiveAditus.baseModel !== undefined) {
+      const baseModel = String(effectiveAditus.baseModel)
       try {
-        resolveBasePreset(String(effectiveAditus.baseModel))
+        resolveBasePreset(baseModel)
       } catch (err) {
         throw Errors.invalidAditus({
           porta: 'baseModel',
@@ -205,6 +217,7 @@ export abstract class CrystalApiRuns extends CrystalApiCore {
           reason: err instanceof Error ? err.message : undefined,
         })
       }
+      if (heldTrainingBase(baseModel)) throw Errors.trainingBaseHeld(baseModel)
     }
 
     // ── Lever (b): spicy alt-model routing (noema-091) ──────────────────────────
@@ -779,9 +792,12 @@ export abstract class CrystalApiRuns extends CrystalApiCore {
     })
   }
 
-  /** List the canonical flows (atomic + compositus spells) as compact summaries. */
+  /** List the canonical flows (atomic + compositus spells) as compact summaries. A held flow
+   *  (`Modus.disabled`) is pulled from this PUBLIC listing the same way a disabled Intella is
+   *  pulled from `listModels` — listing only; the run entry point (`_assertNotHeld`) is what
+   *  actually refuses running it. */
   async listFlows(): Promise<FlowSummary[]> {
-    const modi = await this.deps.modorum.list({ canonica: true })
+    const modi = (await this.deps.modorum.list({ canonica: true })).filter((m) => !m.disabled)
     return modi.map((m) => {
       // `categoria` is an optional catalog tag not on the core Modus type — read it
       // off whatever the registry carries without widening the primitive.

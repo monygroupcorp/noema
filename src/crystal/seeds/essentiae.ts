@@ -660,10 +660,14 @@ export const ESSENTIA_MOSS_IMAGE_LAYOUT: Essentia = {
 // Qwen3.5-9B prompt-enhancer LLM behind a `refine_prompt` switch that defaults off; this graph
 // omits that branch and encodes `prompt` directly, same simplification ESSENTIA_MOSS_IMAGE makes
 // (a speed tradeoff, not a correctness one). License: Qwen Research — non-commercial until a
-// grant lands (see INTELLA_QWEN_IMAGE_2_1_UNET's header + modelLicense.ts); that gates
-// commercial-catalog promotion of third-party imports, not running this first-party flow — same
-// posture already in effect for ESSENTIA_KONTEXTEDIT (FLUX.1 Kontext, also NC-licensed and
-// canonical). categoria 'image'.
+// grant lands (see INTELLA_QWEN_IMAGE_2_1_UNET's header + modelLicense.ts).
+//
+// HELD off public serving: `disabled: true` pulls this flow from the public `/v1/flows` listing
+// AND refuses a user-initiated run of it server-side (`CrystalApiCore._assertNotHeld`),
+// fail-closed. This is a SEPARATE hold from the license gate noted above, which only ever
+// governed commercial-catalog promotion of third-party imports, not running a first-party flow
+// (the posture ESSENTIA_KONTEXTEDIT, FLUX.1 Kontext, also NC-licensed and canonical, still has).
+// categoria 'image'.
 export const ESSENTIA_QWEN_IMAGE_2_1: Essentia = {
   id: 'qwen-image-2-1',
   nomen: 'Qwen-Image-2.1 — text to image',
@@ -673,6 +677,7 @@ export const ESSENTIA_QWEN_IMAGE_2_1: Essentia = {
   contentHash: '',
   ministerium: 'runpod',
   canonica: true,
+  disabled: true,
   categoria: 'image',
 
   fundamentumId: 'qwen-image-2-1-comfyui',
@@ -701,7 +706,10 @@ export const ESSENTIA_QWEN_IMAGE_2_1: Essentia = {
 // single reference image, same single-image aditus every other edit Essentia here uses
 // (kontextedit, kleinedit, kleinedit4b, moss-image-edit); the official template's up-to-10
 // reference images and optional prompt-enhancer LLM are both left for a later iteration — no
-// multi-image aditus convention exists yet to extend. categoria 'image'.
+// multi-image aditus convention exists yet to extend.
+//
+// HELD off public serving — same hold as ESSENTIA_QWEN_IMAGE_2_1 (see its header):
+// `disabled: true`. categoria 'image'.
 export const ESSENTIA_QWEN_IMAGE_2_1_EDIT: Essentia = {
   id: 'qwen-image-2-1-edit',
   nomen: 'Qwen-Image-2.1 — instruction edit',
@@ -711,6 +719,7 @@ export const ESSENTIA_QWEN_IMAGE_2_1_EDIT: Essentia = {
   contentHash: '',
   ministerium: 'runpod',
   canonica: true,
+  disabled: true,
   categoria: 'image',
 
   fundamentumId: 'qwen-image-2-1-comfyui',

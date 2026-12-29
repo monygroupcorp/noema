@@ -357,3 +357,51 @@ test('on the family path a trigger word skips the addressless LoRA and takes one
   assert.deepEqual(matched.map(m => m.nomen), ['healthy'])
   assert.deepEqual(unmatched, ['lonely'])
 })
+
+// ── Generation hold ──────────────────────────────────────────────────────────────────────────
+//
+// A held LoRA (`Intella.disabled`, e.g. CHEESEWORLD pending the Qwen-Image-2.1 commercial grant)
+// has a perfectly good download address, so the addressless-filter tests above don't touch it —
+// it needs its own exclusion. Mod • → Add stamps whatever these three return straight onto
+// `pinnedModels` with no further resolution (`TelegramAllocutio._enterExecute`), so this picker
+// IS the only gate a held model sees on the chat surface, same as the addressless one already is.
+
+const HELD_LORA = { id: 'intella.held-lora', nomen: 'held-lora', genus: 'lora', sources: SRC, dest: 'loras/held.safetensors', trigger: 'heldtrig', tags: [{ tag: 'flux' }], disabled: true }
+
+test('listMount does not offer a held (disabled) LoRA, same as an addressless one', async () => {
+  const ir = { async list() { return [...CATALOG, HELD_LORA] as never }, async find() { return null } } as unknown as Intellarum
+  const { items } = await new BulletinModelCatalog({ intellarum: ir, fundamentorum, sender }).listMount('loras', {})
+  assert.ok(!items.some(i => i.nomen === 'held-lora'), 'the held LoRA is not on offer')
+  assert.ok(items.some(i => i.nomen === 'drifella'), 'an unheld LoRA still is')
+})
+
+test('search does not surface a held (disabled) LoRA', async () => {
+  const ir = { async list() { return [...CATALOG, HELD_LORA] as never }, async find() { return null } } as unknown as Intellarum
+  assert.deepEqual(await new BulletinModelCatalog({ intellarum: ir, fundamentorum, sender }).search('held'), [])
+})
+
+test('a trigger word whose only LoRA is held goes unmatched (flat scan, no family armed)', async () => {
+  const ir = { async list() { return [...CATALOG, HELD_LORA] as never }, async find() { return null } } as unknown as Intellarum
+  const { matched, unmatched } = await new BulletinModelCatalog({ intellarum: ir, fundamentorum, sender }).resolveTriggers('heldtrig drifella', {})
+  assert.ok(!matched.some(m => m.nomen === 'held-lora'), 'the held LoRA never resolves by trigger')
+  assert.ok(unmatched.includes('heldtrig'))
+})
+
+test('detail() resolves undefined for a held (disabled) model, even by its exact id', async () => {
+  const ir = { async list() { return [] as never }, async find(id: string) { return id === HELD_LORA.id ? (HELD_LORA as never) : null } } as unknown as Intellarum
+  const detail = await new BulletinModelCatalog({ intellarum: ir, fundamentorum, sender }).detail(HELD_LORA.id)
+  assert.equal(detail, undefined)
+})
+
+test('on the family path a trigger word skips a held LoRA and takes an unheld one carrying the same alias', async () => {
+  const held   = { id: 'h1', nomen: 'held',   genus: 'lora', sources: SRC, dest: 'loras/h.safetensors', trigger: 'twin', disabled: true }
+  const normal = { id: 'h2', nomen: 'normal', genus: 'lora', sources: SRC, dest: 'loras/n.safetensors', trigger: 'twin' }
+  const ir = {
+    async list() { throw new Error('list() must not be used on the family path') },
+    async find() { return null },
+    async triggerMap() { return new Map([['twin', [held, normal]], ['heldonly', [held]]]) as never },
+  } as unknown as Intellarum
+  const { matched, unmatched } = await new BulletinModelCatalog({ intellarum: ir, sender }).resolveTriggers('twin heldonly', { family: 'flux' })
+  assert.deepEqual(matched.map(m => m.nomen), ['normal'])
+  assert.deepEqual(unmatched, ['heldonly'])
+})

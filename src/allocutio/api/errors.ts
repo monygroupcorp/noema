@@ -116,6 +116,23 @@ export const Errors = {
   /** A model can't be promoted to the public (commercial) catalog under its license. Private use is
    *  unaffected. 403 — a policy refusal, not a malformed request. */
   licenseRestricted: (message: string) => new ApiError('license.restricted', message, 403),
+  /** The flow itself (or one reached through a composite step or a saved-from parent — see
+   *  `GenerationHold.heldVerdict`) is held off public serving (`Modus.disabled`) pending an
+   *  operator decision, independent of its licence terms. 403, not retryable: naming the flow
+   *  more precisely or accepting terms cannot change the answer. */
+  flowHeld: (modusId: string) => new ApiError('generation.flow_held', `Flow '${modusId}' is not available to run right now.`, 403, { retryable: false, details: { modusId } }),
+  /** A weight the flow bakes into its `intellae` (directly, or via a composite/fork lineage) is
+   *  held off public serving (`Intella.disabled`). Same posture as `flowHeld`, named at the model
+   *  instead of the flow that carries it. */
+  modelHeld: (intellaId: string) => new ApiError('generation.model_held', `Model '${intellaId}' is not available to run right now.`, 403, { retryable: false, details: { intellaId } }),
+  /** A flow's composite/fork lineage ran past the walk bound before it could confirm no step or
+   *  parent is held — fails CLOSED, the mirror of `terms.unknown`: a lineage too long to finish
+   *  reading is never taken to be clear. */
+  generationHoldUnresolved: () => new ApiError('generation.hold_unresolved', 'This flow’s composition could not be fully checked for a generation hold, so it cannot run.', 503, { retryable: false }),
+  /** A training run names a base model (`aditus.baseModel`) held off training, same posture as
+   *  `flowHeld`/`modelHeld` — a held base covers a NEW LoRA trained on it exactly as it covers
+   *  an already-seeded one. 403, not retryable: no caller input changes a held base's answer. */
+  trainingBaseHeld: (baseModel: string) => new ApiError('generation.training_base_held', `Training on base '${baseModel}' is not available right now.`, 403, { retryable: false, details: { baseModel } }),
   /** A prompt was refused by the input CSAM guard. 403 — a policy refusal, not a malformed request. */
   contentRefused: (message: string) => new ApiError('content.refused', message, 403),
   /**

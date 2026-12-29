@@ -65,6 +65,7 @@ export abstract class CrystalApiCollections extends CrystalApiWorkspace {
       if (!isDraft) {
         await this._assertUseTerms(auctor, modus)
         await this._assertTerritory(modus, opts.originCountry)
+        await this._assertNotHeld(modus, modusId)
       }
       // Pin the provenance hash to the resolved flow version.
       provenance = provenanceHash({ modusId, modusVersio: modus.versio, tractus, aditusBase })
@@ -124,6 +125,7 @@ export abstract class CrystalApiCollections extends CrystalApiWorkspace {
     // reserved.
     await this._assertUseTerms(auctor, modus)
     await this._assertTerritory(modus, originCountry)
+    await this._assertNotHeld(modus, c.modusId)
     const provenance = provenanceHash({
       modusId: c.modusId,
       modusVersio: modus?.versio,
@@ -203,6 +205,7 @@ export abstract class CrystalApiCollections extends CrystalApiWorkspace {
     if (patch.modusId !== undefined && c.status !== 'draft') {
       await this._assertUseTerms(auctor, modus)
       await this._assertTerritory(modus, originCountry)
+      await this._assertNotHeld(modus, modusId)
     }
     const provenance = modusId
       ? provenanceHash({ modusId, modusVersio: modus?.versio, tractus, aditusBase: c.aditusBase })
@@ -379,6 +382,7 @@ export abstract class CrystalApiCollections extends CrystalApiWorkspace {
       const modus = c.modusId ? await this.deps.modorum.find(c.modusId) : null
       await this._assertUseTerms(auctor, modus)
       await this._assertTerritory(modus, originCountry)
+      await this._assertNotHeld(modus, c.modusId)
     }
     // Checked after the gates, so a malformed count never tells a stranger whether the
     // collection exists. An extend raises the dispatch budget, so the SUM has to stay exact
@@ -431,6 +435,7 @@ export abstract class CrystalApiCollections extends CrystalApiWorkspace {
       const modus = c.modusId ? await this.deps.modorum.find(c.modusId) : null
       await this._assertUseTerms(c.by, modus)
       await this._assertTerritory(modus, originCountry)
+      await this._assertNotHeld(modus, c.modusId)
     }
     await this.deps.collectioCursor?.resume(id)
     return toCollection((await this.deps.collectiones!.find(id)) ?? c)
@@ -512,6 +517,7 @@ export abstract class CrystalApiCollections extends CrystalApiWorkspace {
       const modus = c.modusId ? await this.deps.modorum.find(c.modusId) : null
       await this._assertUseTerms(auctor, modus)
       await this._assertTerritory(modus, originCountry)
+      await this._assertNotHeld(modus, c.modusId)
     }
     await this.deps.collectioCursor?.rejectAndRevive(id, actumId)
   }

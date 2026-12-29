@@ -133,13 +133,19 @@ export class BulletinModelCatalog {
 
   constructor(private readonly deps: { intellarum?: Intellarum; fundamentorum?: Fundamentorum; sender: PromptSender }) {}
 
-  /** The records a host may add to a run: those the registry holds a download address for. A record
-   *  with none is a name without a file — the Compiler refuses it at run time, so offering it here
-   *  only sets up that refusal. Legacy LoRAs migrated without a URL are the common case. */
+  /** The records a host may add to a run: those the registry holds a download address for, and
+   *  that are not held off public serving. A record with no download address is a name without
+   *  a file — the Compiler refuses it at run time, so offering it here only sets up that refusal.
+   *  Legacy LoRAs migrated without a URL are the common case. A `disabled` record (one held off
+   *  public serving) is excluded the same way `readPublicCatalog` excludes it from
+   *  `GET /v1/models` — `Intellarum.list()` is the raw store, not the public catalog, so this
+   *  call site has to apply that filter itself. Queuing
+   *  a model here (Mod • → Add) stamps it straight onto `pinnedModels` with no further resolution
+   *  (`TelegramAllocutio._enterExecute`), so this is the only gate that candidate ever passes. */
   private async pickable(): Promise<Intella[]> {
     if (!this.deps.intellarum) return []
     const all = await this.deps.intellarum.list().catch(() => [])
-    return all.filter(hasDownloadAddress)
+    return all.filter(i => hasDownloadAddress(i) && !i.disabled)
   }
 
   /** Mod • → Add (category stage): the mount-location types present in the catalog, ordered
@@ -175,7 +181,7 @@ export class BulletinModelCatalog {
     const byId = new Map(all.map(i => [i.id, i]))
     // LoRA availability per family — surfaced on the card so a host sees what they can layer.
     const loraCount = new Map<string, number>()
-    for (const i of all.filter(hasDownloadAddress)) if (i.genus === 'lora') { const f = familyOf(i); if (f) loraCount.set(f, (loraCount.get(f) ?? 0) + 1) }
+    for (const i of all.filter(i => hasDownloadAddress(i) && !i.disabled)) if (i.genus === 'lora') { const f = familyOf(i); if (f) loraCount.set(f, (loraCount.get(f) ?? 0) + 1) }
 
     const flows: StudioBase[] = funds.map(f => {
       // Resolve the fundament's weight manifest to display names; derive its family from the base
@@ -260,11 +266,12 @@ export class BulletinModelCatalog {
   }
 
   /** Mod • → tap a model name: resolve its detail card (structural fields + description when
-   *  present; base model resolved via baseIntellaId). */
+   *  present; base model resolved via baseIntellaId). Excludes a held (disabled) model the same
+   *  way its siblings `pickable()`/`listMount()`/`search()` do. */
   async detail(intellaId: string): Promise<ModelDetail | undefined> {
     if (!this.deps.intellarum) return undefined
     const i = await this.deps.intellarum.find(intellaId).catch(() => null)
-    if (!i) return undefined
+    if (!i || i.disabled) return undefined
     let base: string | undefined
     if (i.baseIntellaId) base = (await this.deps.intellarum.find(i.baseIntellaId).catch(() => null))?.nomen
     const mount = i.dest?.split('/')[0]
@@ -313,9 +320,12 @@ export class BulletinModelCatalog {
     const index = new Map<string, Intella>()   // alias → first LoRA carrying it
     if (family) {
       // Crystal's trigger map is already alias-keyed (comma-split, lowercased) and familia-scoped.
+      // `triggerMap` is the raw store read (no `disabled` filter — other callers, e.g. admin
+      // tooling, may want every record), so this call site applies it itself, same as the
+      // flat `pickable()` scan in the `else` branch below already does.
       const map = await this.deps.intellarum.triggerMap(family).catch(() => new Map<string, Intella[]>())
       for (const [alias, bucket] of map) {
-        const hit = bucket.find(hasDownloadAddress)
+        const hit = bucket.find(i => hasDownloadAddress(i) && !i.disabled)
         if (hit && !index.has(alias)) index.set(alias, hit)
       }
     } else {

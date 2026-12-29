@@ -20137,6 +20137,26 @@
       "retryable": false
     },
     {
+      "code": "generation.flow_held",
+      "httpStatus": 403,
+      "retryable": false
+    },
+    {
+      "code": "generation.model_held",
+      "httpStatus": 403,
+      "retryable": false
+    },
+    {
+      "code": "generation.hold_unresolved",
+      "httpStatus": 503,
+      "retryable": false
+    },
+    {
+      "code": "generation.training_base_held",
+      "httpStatus": 403,
+      "retryable": false
+    },
+    {
       "code": "not_found.terms",
       "httpStatus": 404
     },

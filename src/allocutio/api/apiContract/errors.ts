@@ -94,6 +94,18 @@ export const API_ERROR_CODES: ErrorCodeSpec[] = [
     // (MiniMax H3: the EU, UK, Republic of Korea). NOT retryable: the request cannot succeed
     // from this origin, however many times it is sent.
     { code: 'territory.excluded', httpStatus: 403, retryable: false },
+    // The flow itself — or one reached through a composite step or a saved-from parent — is
+    // held off public serving, independent of its licence terms. NOT retryable: naming the flow
+    // more precisely cannot change the answer.
+    { code: 'generation.flow_held', httpStatus: 403, retryable: false },
+    // A weight the flow bakes in (directly, or via composition/fork) is held the same way.
+    { code: 'generation.model_held', httpStatus: 403, retryable: false },
+    // A flow's composite/fork lineage ran past the walk bound before a generation hold could be
+    // ruled out — a configuration fault, not a caller error.
+    { code: 'generation.hold_unresolved', httpStatus: 503, retryable: false },
+    // A training run names a base model held off training — the hold covers training a new
+    // LoRA on it, not only running an already-seeded one.
+    { code: 'generation.training_base_held', httpStatus: 403, retryable: false },
     { code: 'not_found.terms', httpStatus: 404 },
     { code: 'secret.required', httpStatus: 422 },
     { code: 'deposit.price_unavailable', httpStatus: 422 },
