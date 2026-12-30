@@ -17,10 +17,17 @@
 // `CrystalApi` or the router. `getMe` gets a `has`-only `SecretPresence` view.
 // =============================================================================
 
-export type SecretProvider = 'civitai' | 'huggingface'
+/**
+ * 'remilia' differs from the other two: its plaintext is a JSON-encoded `RemiliaTokens`
+ * (access + refresh token, see `crystal/remiliaOAuth.ts`), never a single pasted PAT, and it is
+ * written only by the OAuth callback (`CrystalApi.remiliaOAuthCallback`) — never by the generic
+ * `PUT /v1/me/secrets/:provider` route, which still refuses it the same way a caller cannot
+ * paste a Civitai token through the wrong endpoint (see that route's own input validation).
+ */
+export type SecretProvider = 'civitai' | 'huggingface' | 'remilia'
 
 /** The set of providers a caller can connect — the canonical list (drives validation + getMe). */
-export const SECRET_PROVIDERS: readonly SecretProvider[] = ['civitai', 'huggingface'] as const
+export const SECRET_PROVIDERS: readonly SecretProvider[] = ['civitai', 'huggingface', 'remilia'] as const
 
 export function isSecretProvider(x: unknown): x is SecretProvider {
   return typeof x === 'string' && (SECRET_PROVIDERS as readonly string[]).includes(x)

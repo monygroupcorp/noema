@@ -983,6 +983,9 @@ const UNCOVERED_ALLOWLIST: Record<string, string> = {
     'a base-model record in the shared catalog, not an owner-scoped resource.',
   'not_found.adapter':
     'a publication destination that is not wired, not a record with an owner.',
+  'not_found.remilia_import':
+    'thrown only when the deployment has no RemiliaDB client/importer wired (CrystalApiDeps.remilia), ' +
+    'the same "not configured here" shape as not_found.adapter — not a record with an owner.',
 }
 
 /** The resources that are in neither list — i.e. the guard's failure set. */

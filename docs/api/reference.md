@@ -15575,6 +15575,7 @@ Every failed request returns the uniform envelope `{ error: { code, message, ret
 | `not_found.muse_session` | 404 | no |
 | `not_found.muse_piece` | 404 | no |
 | `not_found.dataset` | 404 | no |
+| `not_found.remilia_import` | 404 | no |
 | `not_found.partner_request` | 404 | no |
 | `not_found.partner_invoice` | 404 | no |
 | `not_found.api_key` | 404 | no |

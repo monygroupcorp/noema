@@ -26,6 +26,10 @@ import { stripeConfigFromEnv, makeStripeGateway, makeProMonthlyGateway } from '.
 import { packViews, proMonthlyView, type PackView, type ProMonthlyView } from '../../../ledger/stripePacks.js'
 import { lookupUseTerms, acceptUseTerms as recordUseTermsAcceptance } from '../../../crystal/useTerms.js'
 import { normalizeAddress } from '../../../crystal/walletAuth.js'
+import {
+  mintRemiliaOAuthState, verifyRemiliaOAuthState, buildRemiliaAuthorizeUrl, exchangeRemiliaCode,
+  RemiliaOAuthError,
+} from '../../../crystal/remiliaOAuth.js'
 import type {
   ImportModelOpts, SetModelLicenseOpts, StatusView, DepositConfig, DepositQuote, MyDeposit,
   RevenueReport, CogsReport, MeView, SecretView, ModelCard,
@@ -673,6 +677,9 @@ export abstract class CrystalApiAccount extends CrystalApiEditions {
     const w = this.deps.secretWriter
     if (!w) throw Errors.internal('BYO secrets are not available on this deployment')
     if (!isSecretProvider(provider)) throw Errors.inputMalformed(`unknown secret provider '${provider}'`)
+    // 'remilia' is OAuth-only (see types/secretum.ts) — there is no personal access token a
+    // caller could legitimately paste here; it is written only by `remiliaOAuthCallback`.
+    if (provider === 'remilia') throw Errors.inputMalformed('connect RemiliaDB through GET /v1/remilia/authorize, not by pasting a token')
     if (typeof token !== 'string' || !token.trim()) throw Errors.inputMalformed('a token is required')
     const days = Number.isFinite(idleDays) && (idleDays as number) > 0 ? Math.floor(idleDays as number) : DEFAULT_SECRET_IDLE_DAYS
     const { expiresAt } = await w.put(ownerKeyOf(auctor), provider, token.trim(), days)
@@ -691,6 +698,59 @@ export abstract class CrystalApiAccount extends CrystalApiEditions {
     if (!isSecretProvider(provider)) throw Errors.inputMalformed(`unknown secret provider '${provider}'`)
     await w.remove(ownerKeyOf(auctor), provider)
     return { provider, status: 'absent' }
+  }
+
+  // ── RemiliaDB connect (OAuth Authorization Code + PKCE, docs.remilia.net/api/oidc) ──────────
+
+  /**
+   * Start connecting the caller's RemiliaDB account: mint the PKCE state and return the
+   * RemiliaNET authorize-redirect URL the frontend sends the browser to. Identified callers
+   * only (datasets, what this unlocks, already require `animaId` — `_datasetOwner`); a purse
+   * caller would bind a third-party account to a key nobody can come back to.
+   */
+  async remiliaAuthorizeUrl(auctor: AuctorKey): Promise<{ url: string }> {
+    const remilia = this.deps.remilia
+    if (!remilia) throw Errors.internal('RemiliaDB connect is not available on this deployment')
+    if (!('animaId' in auctor)) throw Errors.authForbidden('connecting RemiliaDB requires an identified account')
+    const { state, codeChallenge } = mintRemiliaOAuthState(auctor.animaId, remilia.jwtSecret)
+    const url = buildRemiliaAuthorizeUrl({
+      clientId: remilia.clientId,
+      redirectUri: remilia.redirectUri,
+      state,
+      codeChallenge,
+    })
+    return { url }
+  }
+
+  /**
+   * Finish the RemiliaNET redirect: verify `state` (→ which anima started it + its PKCE
+   * verifier), exchange `code` for tokens (no client secret — Login clients are PKCE-only), and
+   * seal the token pair into the SAME `Secretarium` the pasted-token providers use (as JSON,
+   * `crystal/remiliaOAuth.ts#RemiliaTokens`; see `types/secretum.ts`'s note on why this is the
+   * only writer for `'remilia'`). Never called with an `AuctorKey` — the browser lands here with
+   * no session, only the signed state this same request started with.
+   */
+  async remiliaOAuthCallback(params: { state: string; code: string }): Promise<{ animaId: string }> {
+    const remilia = this.deps.remilia
+    if (!remilia) throw Errors.internal('RemiliaDB connect is not available on this deployment')
+    const w = this.deps.secretWriter
+    if (!w) throw Errors.internal('BYO secrets are not available on this deployment')
+    const verified = verifyRemiliaOAuthState(params.state, remilia.jwtSecret)
+    if (!verified) throw Errors.inputMalformed('that RemiliaDB connection attempt is invalid or has expired — try connecting again')
+    if (typeof params.code !== 'string' || !params.code) throw Errors.inputMalformed('RemiliaNET returned no authorization code')
+    try {
+      const tokens = await exchangeRemiliaCode(remilia.formPoster, {
+        clientId: remilia.clientId,
+        code: params.code,
+        redirectUri: remilia.redirectUri,
+        codeVerifier: verified.verifier,
+      })
+      await w.put(ownerKeyOf({ animaId: verified.animaId }), 'remilia', JSON.stringify(tokens), DEFAULT_SECRET_IDLE_DAYS)
+    } catch (err) {
+      if (err instanceof RemiliaOAuthError) throw Errors.inputMalformed(err.message)
+      throw err
+    }
+    return { animaId: verified.animaId }
   }
 
   /** Replace the caller's presentation skin (Profile). */

@@ -56,6 +56,8 @@ import type { CsamReviewReporter } from '../../crystal/CsamReviewReporter.js'
 import type { PromptGuard } from '../../crystal/PromptGuard.js'
 import type { ModelImporter } from '../../crystal/ModelImporter.js'
 import type { SecretWriter, SecretPresence, SecretProvider } from '../../types/secretum.js'
+import type { RemiliaImporter } from '../../crystal/RemiliaImporter.js'
+import type { FormPoster } from '../../crystal/remiliaOAuth.js'
 import type { CommercialVerdict } from '../../crystal/modelLicense.js'
 import type { ThresholdBand, TripwireBandStore } from '../../crystal/licenseTripwire.js'
 import type { Redituum } from '../../types/reditus.js'
@@ -94,6 +96,21 @@ export interface ListActivityOpts {
   cursor?: string
   /** Page size (clamped 1..100; default 20). */
   limit?: number
+}
+
+/** RemiliaDB OAuth + import wiring, built once in index.ts (docs.remilia.net/api/oidc). */
+export interface RemiliaIntegrationDeps {
+  /** Registered RemiliaNET Login client id (docs.remilia.net/guide/register-client) — no client
+   *  secret; Login clients are PKCE-only. */
+  clientId: string
+  /** The exact callback URL registered for `clientId` (RemiliaNET matches it byte-for-byte). */
+  redirectUri: string
+  /** Signs/verifies the OAuth `state` (crystal/remiliaOAuth.ts) — the SAME `JWT_SECRET` session tokens use. */
+  jwtSecret: string
+  formPoster: FormPoster
+  /** The resolve-capable collaborator for the import step (crystal/RemiliaImporter.ts). Absent →
+   *  connect/disconnect (secretWriter) still work, but `importRemiliaList` is unavailable. */
+  importer?: RemiliaImporter
 }
 
 /** The ring slices CrystalApi composes. */
@@ -225,6 +242,10 @@ export interface CrystalApiDeps {
   secretWriter?: SecretWriter
   /** BYO-secret presence (`has` only). Backs `getMe.secrets`. Absent → all 'absent'. */
   secretPresence?: SecretPresence
+  /** RemiliaDB OAuth + import wiring (remilia-collection-import). Absent → `remiliaAuthorizeUrl`/
+   *  `remiliaOAuthCallback`/`importRemiliaList` all refuse with `not_found`-style errors, same
+   *  posture as every other optional collaborator here. */
+  remilia?: RemiliaIntegrationDeps
   /** Pod provisioner for TEE private compute sessions — RunPod (TeeProvisioner) or the
    *  confidential-CVM backend (ConfidentialPodClient), picked in container.ts.
    *  Absent → local dev (manual runner). */

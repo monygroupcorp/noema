@@ -42,6 +42,7 @@ export const API_ERROR_CODES: ErrorCodeSpec[] = [
     { code: 'not_found.muse_session', httpStatus: 404 },
     { code: 'not_found.muse_piece', httpStatus: 404 },
     { code: 'not_found.dataset', httpStatus: 404 },
+    { code: 'not_found.remilia_import', httpStatus: 404 },
     { code: 'not_found.partner_request', httpStatus: 404 },
     { code: 'not_found.partner_invoice', httpStatus: 404 },
     { code: 'not_found.api_key', httpStatus: 404 },

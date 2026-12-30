@@ -1,6 +1,8 @@
 import type { AuctorKey } from '../../../flow/types.js'
 import { Errors, ApiError } from '../errors.js'
 import { isPrivateMarker } from '../../../crystal/MediaFetcher.js'
+import { ownerKeyOf } from '../../../crystal/ownerKey.js'
+import { RemiliaAuthRequiredError, RemiliaImportError } from '../../../crystal/remiliaDb.js'
 import { v4 as uuidv4 } from 'uuid'
 import { coverageOver } from '../../../types/dataset.js'
 import type {
@@ -267,6 +269,42 @@ export abstract class CrystalApiDatasets extends CrystalApiCollections {
       captionsets: [],
       versions: [{ v: '1.0.0', count: media.length, when: now }],
     }))
+  }
+
+  /**
+   * Create a Dataset from a RemiliaDB list the caller already owns/curates there (clause 3,
+   * noema/remilia-collection-import) — no new ingestion verb or store: this resolves the list's
+   * posts to image URLs (via the resolve-capable `RemiliaImporter`, which never hands the token
+   * itself back here) and calls the SAME `createDataset` every other `source: 'upload'` dataset
+   * goes through. `listTitle` names a RemiliaDB list by its (exact, case-insensitive) title.
+   */
+  async importRemiliaList(auctor: AuctorKey, input: { listTitle: string; name: string }): Promise<Dataset> {
+    const importer = this.deps.remilia?.importer
+    if (!importer) throw new ApiError('not_found.remilia_import', 'RemiliaDB import is not available on this deployment', 404)
+    if (typeof input?.listTitle !== 'string' || !input.listTitle.trim()) {
+      throw Errors.inputMalformed('listTitle is required')
+    }
+    const ownerKey = ownerKeyOf(auctor)
+    let mediaUrls: string[]
+    let skippedPostIds: number[]
+    try {
+      ;({ mediaUrls, skippedPostIds } = await importer.resolveMediaUrls(ownerKey, input.listTitle.trim()))
+    } catch (err) {
+      // No usable connection → typed `secret.required` (same deep-link shape `importModel` uses
+      // for a gated Civitai/HF import). Checked before the generic branch — RemiliaAuthRequiredError
+      // extends RemiliaImportError.
+      if (err instanceof RemiliaAuthRequiredError) throw Errors.secretRequired('remilia', err.message)
+      if (err instanceof RemiliaImportError) throw Errors.inputMalformed(err.message)
+      throw err
+    }
+    if (mediaUrls.length === 0) {
+      throw Errors.inputMalformed(
+        skippedPostIds.length
+          ? `RemiliaDB list '${input.listTitle}' had ${skippedPostIds.length} post(s), none with an image this import could resolve`
+          : `RemiliaDB list '${input.listTitle}' has no posts`,
+      )
+    }
+    return this.createDataset(auctor, { source: 'upload', mediaUrls, name: input.name, modality: 'image' })
   }
 
   /** Mint `DatasetMediaItem`s from either v1 ingestion shape. The ONE minting path: dataset
