@@ -35,7 +35,7 @@ test('putSecret connects, never echoes the token, and getMe reflects it', async 
   assert.equal(view.warning, undefined, 'identified caller gets no deanon warning')
 
   const me = await api.getMe(auctor)
-  assert.deepEqual(me.secrets, { civitai: 'connected', huggingface: 'absent' })
+  assert.deepEqual(me.secrets, { civitai: 'connected', huggingface: 'absent', remilia: 'absent' })
   assert.equal(me.secretsAvailable, true, 'store wired → panel is available')
 
   // Stored trimmed, resolvable by the internal path only.
@@ -75,11 +75,16 @@ test('unknown provider and empty token are rejected', async () => {
   await assert.rejects(() => api.putSecret({ animaId: 'a' }, 'civitai', '   '), /token is required/)
 })
 
+test("'remilia' is OAuth-only — pasting a token through PUT /v1/me/secrets/remilia is refused", async () => {
+  const api = apiWith(new MemorySecretarium(boxOf()))
+  await assert.rejects(() => api.putSecret({ animaId: 'a' }, 'remilia', 'pasted-token'), /remilia\/authorize/)
+})
+
 test('feature-gated: no store → secrets 501-style error on write, all absent on getMe', async () => {
   const api = apiWith(undefined)
   await assert.rejects(() => api.putSecret({ animaId: 'a' }, 'civitai', 'x'), /not available/)
   const me = await api.getMe({ animaId: 'a' })
-  assert.deepEqual(me.secrets, { civitai: 'absent', huggingface: 'absent' })
+  assert.deepEqual(me.secrets, { civitai: 'absent', huggingface: 'absent', remilia: 'absent' })
   // Distinguishable from "wired but empty": the panel hides/disables proactively (F3).
   assert.equal(me.secretsAvailable, false, 'no store wired → panel unavailable before any attempt')
 })

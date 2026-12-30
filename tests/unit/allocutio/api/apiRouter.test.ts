@@ -95,7 +95,7 @@ const fakeApi = {
     // Balance mirrors fakeApi.status() for the same auctor (they must never disagree).
     const balanceImpetus = '100'
     const balanceUsd = 0.01
-    const base = { bindings: [], secrets: { civitai: 'absent', huggingface: 'absent' } as const, secretsAvailable: true, admin: false, balanceImpetus, balanceUsd }
+    const base = { bindings: [], secrets: { civitai: 'absent', huggingface: 'absent', remilia: 'absent' } as const, secretsAvailable: true, admin: false, balanceImpetus, balanceUsd }
     if (!('animaId' in auctor)) return base
     // 'a1' has a password persona (username present); 'a2' has an anima but no password persona.
     if (auctor.animaId === 'a1') return { ...base, animaId: 'a1', username: 'alice' }

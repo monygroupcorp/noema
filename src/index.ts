@@ -85,6 +85,10 @@ import { PublicationWorker } from './crystal/PublicationWorker.js'
 import { selectModerationGate, type ModerationGate } from './crystal/ModerationGate.js'
 import { permissivePromptGuard, type PromptGuard } from './crystal/PromptGuard.js'
 import { ModelImporter } from './crystal/ModelImporter.js'
+import { RemiliaImporter } from './crystal/RemiliaImporter.js'
+import { httpFormPoster } from './crystal/remiliaOAuth.js'
+import { httpRemiliaFetcher } from './crystal/remiliaDb.js'
+import { DEFAULT_SECRET_IDLE_DAYS } from './types/secretum.js'
 import { MongoVerdictCache } from './crystal/MongoVerdictCache.js'
 import { ledgerScanFeeCharger } from './crystal/ScanFeeCharger.js'
 import { httpJsonFetcher, secretJsonFetcher } from './crystal/modelImportResolver.js'
@@ -1060,6 +1064,24 @@ async function main(): Promise<void> {
     ...(RUNPOD_R2 ? { store: new R2Uploader(RUNPOD_R2) } : {}),
   })
 
+  // RemiliaDB connect (noema/remilia-collection-import): a RemiliaNET Login client has NO
+  // client secret (docs.remilia.net/api/oidc — Login clients are PKCE-only), so only
+  // REMILIA_CLIENT_ID + JWT_SECRET (to sign the OAuth state) are needed. Absent either, or
+  // Secretarium itself (the token's only storage) → `remilia` is omitted below and every
+  // Remilia route answers a clean "not available" rather than half-wiring a broken connect flow.
+  const REMILIA_CLIENT_ID = process.env.REMILIA_CLIENT_ID
+  const REMILIA_REDIRECT_URI = process.env.REMILIA_REDIRECT_URI ?? `${PUBLIC_BASE}/v1/remilia/callback`
+  if (!REMILIA_CLIENT_ID) log.warn('REMILIA_CLIENT_ID unset — RemiliaDB connect/import DISABLED (GET /v1/remilia/authorize, POST /v1/data/datasets/remilia-import 404/503)')
+  const remiliaImporter = secretarium && REMILIA_CLIENT_ID
+    ? new RemiliaImporter({
+      resolveTokens: (ownerKey) => secretarium.resolve(ownerKey, 'remilia'),
+      storeTokens: (ownerKey, tokensJson) => secretarium.put(ownerKey, 'remilia', tokensJson, DEFAULT_SECRET_IDLE_DAYS).then(() => undefined),
+      remiliaFetcher: httpRemiliaFetcher,
+      formPoster: httpFormPoster,
+      clientId: REMILIA_CLIENT_ID,
+    })
+    : undefined
+
   // Deposit boundary shared by the /v1 quote endpoint AND the Alchemy webhook: the CreditVault
   // address + the per-asset USD FMV oracle. Constructed once here so the quote and the webhook
   // credit use the SAME pricer (they must agree — one source of truth).
@@ -1207,6 +1229,15 @@ async function main(): Promise<void> {
     modelImporter,
     // Only the write + presence slices — never the resolve-capable store (ASYMMETRY).
     ...(secretarium ? { secretWriter: secretarium, secretPresence: secretarium } : {}),
+    ...(secretarium && REMILIA_CLIENT_ID && process.env.JWT_SECRET ? {
+      remilia: {
+        clientId: REMILIA_CLIENT_ID,
+        redirectUri: REMILIA_REDIRECT_URI,
+        jwtSecret: process.env.JWT_SECRET,
+        formPoster: httpFormPoster,
+        ...(remiliaImporter ? { importer: remiliaImporter } : {}),
+      },
+    } : {}),
     ...(ring.conductor ? { conductor: ring.conductor } : {}),
     ...(ring.teeProvisioner ? { teeProvisioner: ring.teeProvisioner } : {}),
     // Fire-and-forget studio-ready/failed webhook (optional sugar over polling).
@@ -1510,6 +1541,7 @@ async function main(): Promise<void> {
     apiKeys: { personae: ring.personae, usersCol, partners: ring.partners, contracts: ring.partnerContracts },
     ...(meExporter ? { exporter: meExporter } : {}),
     rateLimiters: { publish: publishLimiter },
+    publicBase: PUBLIC_BASE,
   }))
 
   // CAMEL agent compat surface (ADR-0011 §8) — the exact `/api/v1/...` paths the

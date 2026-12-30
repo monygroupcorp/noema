@@ -144,6 +144,8 @@ export interface ApiFacade {
   acceptUseTerms(auctor: AuctorKey, termsId: string): Promise<{ terms: string; versio: string; acceptedAt: number }>
   putSecret(auctor: AuctorKey, provider: string, token: string, idleDays?: number): Promise<import('./CrystalApi.js').SecretView>
   removeSecret(auctor: AuctorKey, provider: string): Promise<import('./CrystalApi.js').SecretView>
+  remiliaAuthorizeUrl(auctor: AuctorKey): Promise<{ url: string }>
+  remiliaOAuthCallback(params: { state: string; code: string }): Promise<{ animaId: string }>
   setAppearance(auctor: AuctorKey, appearance: import('../../types/consuetudo.js').Appearance): Promise<import('../../types/consuetudo.js').Appearance>
   setGeneratio(auctor: AuctorKey, generatio: import('../../types/consuetudo.js').Generatio): Promise<import('../../types/consuetudo.js').Generatio>
   getAffines(auctor: AuctorKey, modusId: string): Promise<Record<string, unknown>>
@@ -176,6 +178,7 @@ export interface ApiFacade {
   listPublicDatasets(opts?: { cursor?: string; limit?: number }): Promise<{ datasets: import('../../types/dataset.js').Dataset[]; nextCursor?: string }>
   getDataset(auctor: AuctorKey, id: string): Promise<import('../../types/dataset.js').Dataset>
   createDataset(auctor: AuctorKey, input: import('../../types/dataset.js').CreateDatasetInput): Promise<import('../../types/dataset.js').Dataset>
+  importRemiliaList(auctor: AuctorKey, input: { listTitle: string; name: string }): Promise<import('../../types/dataset.js').Dataset>
   addDatasetMedia(auctor: AuctorKey, datasetId: string, input: unknown): Promise<import('../../types/dataset.js').Dataset>
   addCaptionset(auctor: AuctorKey, datasetId: string, input: unknown): Promise<import('../../types/dataset.js').Dataset>
   setCaption(auctor: AuctorKey, datasetId: string, captionsetId: string, mediaId: string, caption: unknown): Promise<import('../../types/dataset.js').Dataset>
@@ -373,6 +376,9 @@ export function createApiRouter(deps: {
   partnerUsage?: PartnerUsageStore
   /** The invoice book (types/partnerInvoice.ts). Backs the invoice routes. Omitted → 503. */
   partnerInvoices?: PartnerInvoiceStore
+  /** Origin the RemiliaDB OAuth callback redirects back to (`?remilia=connected|error`).
+   *  Default 'https://noema.art', mirroring index.ts's own `PUBLIC_BASE` default. */
+  publicBase?: string
   /** Optional per-route rate-limit middleware (index.ts wires express-rate-limit; tests omit). */
   rateLimiters?: {
     /** Guards PUBLIC publishes (feed/marketplace — the moderation gate's surfaces) so the
@@ -383,6 +389,7 @@ export function createApiRouter(deps: {
   }
 }): Router {
   const { api, identity } = deps
+  const publicBase = deps.publicBase ?? 'https://noema.art'
   const router = express.Router()
 
   /**
@@ -1624,6 +1631,15 @@ export function createApiRouter(deps: {
     res.status(201).json({ dataset: await api.addDatasetMedia(auctor, String(req.params.id), req.body ?? {}) })
   }))
 
+  // POST /v1/data/datasets/remilia-import — create a Dataset from a RemiliaDB list the caller
+  // owns/curates there (noema/remilia-collection-import). Body: { listTitle, name }. Requires a
+  // connected RemiliaDB account (GET /v1/remilia/authorize) — a missing/expired connection 422s
+  // with `secret.required`, the same deep-link shape a gated Civitai/HF model import uses.
+  router.post('/data/datasets/remilia-import', wrap(async (req, res) => {
+    const auctor = await auth(req)
+    res.status(201).json({ dataset: await api.importRemiliaList(auctor, req.body ?? {}) })
+  }))
+
   // POST /v1/data/datasets/:id/captionsets — attach a captionset (its caption text keyed by
   // media id) to a dataset the caller owns or is a team member of. A captionset already
   // carrying the same id is replaced, so re-running a caption pass does not accumulate
@@ -1939,6 +1955,35 @@ export function createApiRouter(deps: {
     const auctor = await auth(req)
     res.json(await api.removeSecret(auctor, String(req.params.provider)))
   }))
+
+  // GET /v1/remilia/authorize — start connecting the caller's RemiliaDB account: mint the PKCE
+  // state and hand back the RemiliaNET authorize-redirect URL (the frontend navigates there).
+  router.get('/remilia/authorize', wrap(async (req, res) => {
+    const auctor = await auth(req)
+    res.json(await api.remiliaAuthorizeUrl(auctor))
+  }))
+
+  // GET /v1/remilia/callback — RemiliaNET's own redirect target (registered exactly as this
+  // path, under PUBLIC_BASE). A plain browser navigation with no session: the caller is
+  // authenticated by the signed `state` this same flow minted, not by a bearer credential, so
+  // this route does NOT go through `auth(req)`/`wrap` — on any outcome it redirects the browser
+  // back into the app rather than answering JSON a landing navigation can't read.
+  router.get('/remilia/callback', async (req, res) => {
+    const oauthError = typeof req.query.error === 'string' ? req.query.error : undefined
+    if (oauthError) {
+      log.info('remilia oauth: provider returned an error', { error: oauthError })
+      return res.redirect(302, `${publicBase}/account?remilia=error`)
+    }
+    try {
+      const state = typeof req.query.state === 'string' ? req.query.state : ''
+      const code = typeof req.query.code === 'string' ? req.query.code : ''
+      await api.remiliaOAuthCallback({ state, code })
+      res.redirect(302, `${publicBase}/account?remilia=connected`)
+    } catch (err) {
+      log.info('remilia oauth: callback failed', { error: err instanceof Error ? err.message : String(err) })
+      res.redirect(302, `${publicBase}/account?remilia=error`)
+    }
+  })
 
   // GET/PUT /v1/me/affines/:modusId — the caller's per-flow input defaults.
   router.get('/me/affines/:modusId', wrap(async (req, res) => {
