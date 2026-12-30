@@ -1306,7 +1306,7 @@ async function buildSmokeAppAsync(induce: Induce): Promise<{ app: Express; close
       // balance-unknown branch, and the headroom gate is never actually exercised offline.
       return {
         bindings: [],
-        secrets: { civitai: 'absent' as const, huggingface: 'absent' as const },
+        secrets: { civitai: 'absent' as const, huggingface: 'absent' as const, remilia: 'absent' as const },
         secretsAvailable: false,
         admin: false,
         balanceImpetus:
