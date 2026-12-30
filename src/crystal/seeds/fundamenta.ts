@@ -265,9 +265,18 @@ export const FUNDAMENTUM_FLUX2_KLEIN_4B_COMFYUI: Fundamentum = {
  * loaders only exist from comfyanonymous/ComfyUI#17095 (merged 2026-10-16) and the edit LoRA's
  * `TextEncodeMOSSImageEdit` node from #17296 (merged 2026-10-22) onward. v0.46.0 is the newest
  * tagged release at the time this was added and contains both (verified by commit ancestry);
- * drop it and the pod boots healthy with no MOSS-Image nodes in it. UNVERIFIED on a real pod —
- * no GPU run has exercised this fundament yet (AGENTS.md: real gen correctness is a staging
- * concern, never claimed from a hermetic run).
+ * drop it and the pod boots healthy with no MOSS-Image nodes in it.
+ *
+ * READY — 900 s (15 min), against a 300 s platform default. The first real attempt on a rented
+ * pod (2026-12-30) missed the 300 s default on every retry and failed `run.execution_error` /
+ * "Runtime startup timed out" before any sample ran — this fundament
+ * never declared `readyTimeoutMs`, so a cold pod installing ComfyUI + two custom-node PRs and
+ * pulling ~13 GB across three weight files (5.4 + 7.3 + 0.25 GB, `INTELLA_MOSS_IMAGE_*`) got no
+ * more room than a pod that already has everything warm. Sized off the minimax-h3 fundament's
+ * same fix below (900 s against its own 56 GB pull) rather than scaled down to this fundament's
+ * smaller ~13 GB, because first-boot cost here is dominated by environment setup (git clone +
+ * custom-node install), not only the weight pull. Still UNVERIFIED end to end — this raises the
+ * budget to a value with precedent; it does not itself prove a sample completes within it.
  */
 export const FUNDAMENTUM_MOSS_IMAGE_COMFYUI: Fundamentum = {
   id: 'moss-image-comfyui',
@@ -284,9 +293,10 @@ export const FUNDAMENTUM_MOSS_IMAGE_COMFYUI: Fundamentum = {
     { id: 'intella.moss-image-vae',          role: 'vae' },
   ],
   vramGb: 24,
+  readyTimeoutMs: 900_000,
   canonica: true,
   natum: new Date('2026-11-21'),
-  mutatum: new Date('2026-11-21'),
+  mutatum: new Date('2026-12-30'),
 }
 
 /**
